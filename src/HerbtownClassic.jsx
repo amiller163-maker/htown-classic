@@ -474,7 +474,7 @@ function HerbtownLogo() {
         display: 'block',
         margin: '0 auto',
         filter: 'drop-shadow(0 6px 16px rgba(0, 0, 0, 0.35))',
-        ...(TRIP.logoRound ? { borderRadius: '50%', clipPath: 'circle(48.6% at 50% 50%)', maxWidth: '300px' } : {}),
+        ...(TRIP.logoRound ? { borderRadius: '50%', maxWidth: '300px' } : {}),
       }}
     />
   );
@@ -663,7 +663,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
                   <div style={{ display: 'flex', gap: '4px', marginTop: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
                     {PLAYERS.map((p) => (
                       <span key={p} style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', opacity: 0.75 }}>
-                        <span style={{ opacity: 0.7 }}>{p}:</span>
+                        <span style={{ opacity: 0.7 }}>{lbName(p)}:</span>
                         <TeeBadge tee={r.tees[p]} />
                       </span>
                     ))}
@@ -839,6 +839,7 @@ const pledgeGrade = (pass, fail) => {
 };
 
 function PledgeHoleCard({ round, holeIdx }) {
+  const [open, setOpen] = useState(false);
   const crit = TRIP.pledgeCriteria;
   const player = TRIP.pledge;
   const locked = !!EXTRAS.locks?.[round.id];
@@ -858,16 +859,21 @@ function PledgeHoleCard({ round, holeIdx }) {
 
   return (
     <div style={{ marginTop: '10px', padding: '10px 12px', background: 'rgba(192, 144, 208, 0.07)', border: '1px solid rgba(192, 144, 208, 0.45)', borderRadius: '14px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+      <button
+        onClick={() => setOpen(!open)}
+        style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'transparent', border: 'none', padding: 0, color: 'inherit', marginBottom: open ? '6px' : 0 }}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <PlayerAvatar player={player} size={20} />
           <span style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#c090d0', fontWeight: 700 }}>PLEDGE REVIEW · HOLE {holeIdx + 1}</span>
-        </div>
+        </span>
         <span style={{ fontSize: '11px', fontWeight: 700, color: f > 0 ? '#c44b4b' : p > 0 ? '#6b9e4e' : 'rgba(244,234,213,0.4)' }}>
           {p + f === 0 ? 'not graded' : `${p}/${p + f}`}
+          {f > 0 && !open && <span style={{ fontWeight: 400, opacity: 0.8 }}> · {crit.filter((c, i) => marks[i] === 'fail').map((c) => c.icon).join(' ')}</span>}
+          <span style={{ opacity: 0.6, marginLeft: '6px' }}>{open ? '▲' : '▼'}</span>
         </span>
-      </div>
-      {crit.map((c, i) => {
+      </button>
+      {open && crit.map((c, i) => {
         const m = marks[i];
         const auto = !set[c.id] && m;
         return (
@@ -1212,7 +1218,7 @@ function LiveTracker({ scores, setRoundIdx, setView }) {
           const toParColor = toPar < 0 ? '#6b9e4e' : (toPar > 0 ? '#c44b4b' : '#d4a574');
           return (
             <div key={p} style={{ padding: '6px', background: 'rgba(0,0,0,0.25)', borderRadius: '14px', textAlign: 'center' }}>
-              <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '11px', color: '#d4a574', marginBottom: '2px' }}>{p}</div>
+              <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '11px', color: '#d4a574', marginBottom: '2px' }}>{lbName(p)}</div>
               <div style={{ fontSize: '18px', fontWeight: 700, color: toParColor, lineHeight: 1 }}>{toParLabel}</div>
               <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '2px' }}>
                 {holesCompleted[p] === 0 ? 'not yet' : `thru ${holesCompleted[p]}`}
@@ -1579,9 +1585,9 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
         </h2>
         {round.type === 'standard' && RULES.matchFormat === '2v2' && round.teams && (
           <div style={{ fontSize: '11px', marginTop: '6px', letterSpacing: '0.4px' }}>
-            <span style={{ color: '#d4a574' }}>{round.teams[0].join(' + ')}</span>
+            <span style={{ color: '#d4a574' }}>{round.teams[0].map(lbName).join(' + ')}</span>
             <span style={{ opacity: 0.5 }}> vs </span>
-            <span style={{ color: '#d4a574' }}>{round.teams[1].join(' + ')}</span>
+            <span style={{ color: '#d4a574' }}>{round.teams[1].map(lbName).join(' + ')}</span>
           </div>
         )}
         {round.type === 'standard' && RULES.matchFormat === '2v1' && teams && (
@@ -1674,6 +1680,8 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
       {showSideBetModal && (
         <SideBetModal
           holeIdx={currentHole}
+          round={round}
+          roundScores={scores[round.id]}
           onAdd={(bet) => { addSideBet(currentHole, bet); setShowSideBetModal(false); }}
           onClose={() => setShowSideBetModal(false)}
         />
@@ -2011,7 +2019,7 @@ function ShameSticker({ player, avatarSize = 90, seed = '' }) {
         color: '#c44b4b',
         fontWeight: 700,
         fontSize: '14px',
-      }}>{player}</span>
+      }}>{lbName(player)}</span>
     </div>
   );
 }
@@ -2052,7 +2060,7 @@ function AwardsBanner({ round, scores, snakes, ctp, compact = false }) {
                     {tier.emoji} HOT STREAK · {awards.larson.streakLen} IN A ROW
                   </div>
                   <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '14px', color: '#f4ead5', marginBottom: '3px' }}>
-                    {awards.larson.player} {tier.streakLabel}
+                    {lbName(awards.larson.player)} {tier.streakLabel}
                   </div>
                   <div style={{ fontSize: '10px', opacity: 0.8, fontStyle: 'italic', lineHeight: 1.3 }}>
                     currently holding {tier.flavorShort}
@@ -2093,7 +2101,7 @@ function AwardsBanner({ round, scores, snakes, ctp, compact = false }) {
                 🐬 COLD STREAK
               </div>
               <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '14px', color: '#f4ead5', marginBottom: '3px' }}>
-                {awards.rolph.player} is {awards.rolph.severity === 'severe' ? 'shitting the bed' : 'struggling'}
+                {lbName(awards.rolph.player)} is {awards.rolph.severity === 'severe' ? 'shitting the bed' : 'struggling'}
               </div>
               <div style={{ fontSize: '10px', opacity: 0.8, fontStyle: 'italic', lineHeight: 1.3 }}>
                 currently holding {variant.flavorShort}
@@ -2136,7 +2144,7 @@ function AwardsBanner({ round, scores, snakes, ctp, compact = false }) {
               {awards.dinner.kind === 'ace' ? '🏌️ HOLE-IN-ONE' : '🦅 EAGLE'} · FREE DINNER
             </div>
             <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '14px', color: '#f4ead5', marginBottom: '3px' }}>
-              {awards.dinner.player} earned a free dinner
+              {lbName(awards.dinner.player)} earned a free dinner
             </div>
             <div style={{ fontSize: '10px', opacity: 0.8, fontStyle: 'italic', lineHeight: 1.3 }}>
               {awards.dinner.kind === 'ace'
@@ -2256,7 +2264,7 @@ function Hole19thCard({ round, holeIdx, roundSideBets, setShowSideBetModal, setS
                   <span>
                     {betType === '1v1' ? (
                       <>
-                        <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{bet.player1}</span> vs <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{bet.player2}</span>
+                        <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(bet.player1)}</span> vs <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(bet.player2)}</span>
                       </>
                     ) : (
                       <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{players.length}-WAY · all in</span>
@@ -2282,7 +2290,7 @@ function Hole19thCard({ round, holeIdx, roundSideBets, setShowSideBetModal, setS
                         color: bet.winner === p ? '#0a1f0f' : '#f4ead5',
                         borderRadius: '14px', letterSpacing: '0.4px', fontWeight: bet.winner === p ? 700 : 400,
                       }}
-                    >{p} WON</button>
+                    >{lbName(p)} WON</button>
                   ))}
                 </div>
               </div>
@@ -2340,10 +2348,10 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
     else if (soloPlayer) {
       matchResult = a < b
         ? { winner: 'solo', text: `${soloPlayer} +2` }
-        : { winner: 'team', text: `${sides.sideB.join(' & ')} +1 each` };
+        : { winner: 'team', text: `${sides.sideB.map(lbName).join(' & ')} +1 each` };
     } else {
       const w = a < b ? sides.sideA : sides.sideB;
-      matchResult = { winner: 'team', text: `${w.join(' & ')} win the hole · +1 each` };
+      matchResult = { winner: 'team', text: `${w.map(lbName).join(' & ')} win the hole · +1 each` };
     }
   }
 
@@ -2399,13 +2407,13 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
             <>
               SEG {segment + 1} · SOLO: <span style={{ color: '#d4a574', fontWeight: 700 }}>{soloPlayer}</span>
               <span style={{ opacity: 0.5 }}> vs </span>
-              <span>{PLAYERS.filter((p) => p !== soloPlayer).join(' + ')}</span>
+              <span>{PLAYERS.filter((p) => p !== soloPlayer).map(lbName).join(' + ')}</span>
             </>
           ) : sides ? (
             <>
-              <span style={{ color: '#d4a574', fontWeight: 700 }}>{sides.sideA.join(' + ')}</span>
+              <span style={{ color: '#d4a574', fontWeight: 700 }}>{sides.sideA.map(lbName).join(' + ')}</span>
               <span style={{ opacity: 0.5 }}> vs </span>
-              <span style={{ color: '#d4a574', fontWeight: 700 }}>{sides.sideB.join(' + ')}</span>
+              <span style={{ color: '#d4a574', fontWeight: 700 }}>{sides.sideB.map(lbName).join(' + ')}</span>
             </>
           ) : null}
         </div>
@@ -2432,7 +2440,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
             }}>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                  {p}
+                  {lbName(p)}
                   <TeeBadge tee={resolveTeeForHole(round.tees[p], holeIdx, round)} />
                   {(() => {
                     const tee = resolveTeeForHole(round.tees[p], holeIdx, round);
@@ -2560,7 +2568,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                   <span>
                     {betType === '1v1' ? (
                       <>
-                        <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{bet.player1}</span> vs <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{bet.player2}</span>
+                        <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(bet.player1)}</span> vs <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(bet.player2)}</span>
                       </>
                     ) : (
                       <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{players.length}-WAY · all in</span>
@@ -2586,7 +2594,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                         color: bet.winner === p ? '#0a1f0f' : '#f4ead5',
                         borderRadius: '14px', letterSpacing: '0.4px', fontWeight: bet.winner === p ? 700 : 400,
                       }}
-                    >{p} WON</button>
+                    >{lbName(p)} WON</button>
                   ))}
                 </div>
               </div>
@@ -2595,7 +2603,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
         </div>
       )}
 
-      {ouConfig() && <MarshOUCard round={round} holeIdx={holeIdx} roundScores={roundScores} />}
+      {ouConfig() && Object.keys(EXTRAS.ou?.[round.id]?.[holeIdx] || {}).length > 0 && <MarshOUCard round={round} holeIdx={holeIdx} roundScores={roundScores} />}
 
       {TRIP.pledgeCriteria && <PledgeHoleCard round={round} holeIdx={holeIdx} />}
 
@@ -2652,7 +2660,7 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
       EXTRAS.patch('ou', [round.id, holeIdx, '_pickup'], null);
       return;
     }
-    if (!confirm(cfg.player + ' picked up on hole ' + (holeIdx + 1) + '? Pick-up bets pay 2:1.')) return;
+    if (!confirm(lbName(cfg.player) + ' picked up on hole ' + (holeIdx + 1) + '? Pick-up bets pay 2:1.')) return;
     EXTRAS.patch('ou', [round.id, holeIdx, '_pickup'], true);
     // A pickup goes on the card as the max (triple bogey) if no score is in yet
     const cur = roundScores?.[holeIdx]?.[cfg.player];
@@ -2660,9 +2668,9 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
   };
   const his = roundScores?.[holeIdx]?.[cfg.player];
   const outcomeLabel = {
-    pickup: '🫳 PICKED UP — ' + cfg.player + ' waved the white flag',
-    over: 'OVER — ' + cfg.player + ' made a ' + his + ' 🔥',
-    under: 'UNDER — ' + cfg.player + ' saved it with a ' + his,
+    pickup: '🫳 PICKED UP — ' + lbName(cfg.player) + ' waved the white flag',
+    over: 'OVER — ' + lbName(cfg.player) + ' made a ' + his + ' 🔥',
+    under: 'UNDER — ' + lbName(cfg.player) + ' saved it with a ' + his,
     push: 'PUSH on the O/U — dead on double bogey',
   }[outcome];
 
@@ -2670,7 +2678,7 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
     <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(196, 75, 75, 0.07)', border: '1px solid rgba(196, 75, 75, 0.55)', borderRadius: '14px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
         <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#e07a5f', fontWeight: 700 }}>
-          🎰 {cfg.player.toUpperCase()} O/U DOUBLE BOGEY
+          🎰 {lbName(cfg.player).toUpperCase()} O/U DOUBLE BOGEY
         </div>
         <div style={{ fontSize: '10px', opacity: 0.75 }}>
           line <span style={{ color: '#d4a574', fontWeight: 700 }}>{line}</span> · ${cfg.value} · pick up 2:1
@@ -2723,7 +2731,7 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
             border: '1px solid rgba(192, 144, 208, 0.7)',
             color: pickedUp ? '#0a1f0f' : '#c090d0',
           }}
-        >{pickedUp ? '🫳 ' + cfg.player.toUpperCase() + ' PICKED UP · TAP TO UNDO' : '🫳 ' + cfg.player.toUpperCase() + ' PICKED UP'}</button>
+        >{pickedUp ? '🫳 ' + lbName(cfg.player).toUpperCase() + ' PICKED UP · TAP TO UNDO' : '🫳 ' + lbName(cfg.player).toUpperCase() + ' PICKED UP'}</button>
       )}
     </div>
   );
@@ -2770,7 +2778,7 @@ function SwingTimer({ round, currentHole }) {
         onClick={() => setOpen(!open)}
         style={{ width: '100%', padding: '10px', background: 'transparent', border: 'none', color: '#c090d0', fontSize: '10px', letterSpacing: '0.8px', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}
       >
-        <span>⏱ {cfg.player.toUpperCase()} SHOT CLOCK</span>
+        <span>⏱ {lbName(cfg.player).toUpperCase()} SHOT CLOCK</span>
         <span style={{ opacity: 0.7, fontWeight: 400 }}>
           {secsList.length ? secsList.length + ' swings · avg ' + avg.toFixed(1) + 's' : 'tap to open'} {open ? '▲' : '▼'}
         </span>
@@ -2888,7 +2896,7 @@ function GhinCard({ round, scores }) {
               <div key={p} style={{ padding: '10px 0', borderTop: '1px solid rgba(212, 165, 116, 0.2)', opacity: posted[p] ? 0.55 : 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                   <div>
-                    <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px' }}>{p}</span>
+                    <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px' }}>{lbName(p)}</span>
                     {tee && <span style={{ marginLeft: '8px' }}><TeeBadge tee={tee} /></span>}
                   </div>
                   <div style={{ fontSize: '18px', fontWeight: 700, color: '#d4a574' }}>
@@ -2952,7 +2960,7 @@ function GhinReminder({ scores, setRoundIdx, setView }) {
           style={{ display: 'flex', justifyContent: 'space-between', width: '100%', padding: '4px 0', background: 'transparent', border: 'none', color: '#f4ead5', fontSize: '12px', textAlign: 'left' }}
         >
           <span>{round.name} <span style={{ opacity: 0.55, fontSize: '10px' }}>· {round.day}</span></span>
-          <span style={{ color: '#d4a574', fontSize: '11px' }}>{players.join(', ')} ›</span>
+          <span style={{ color: '#d4a574', fontSize: '11px' }}>{players.map(lbName).join(', ')} ›</span>
         </button>
       ))}
     </div>
@@ -2960,8 +2968,8 @@ function GhinReminder({ scores, setRoundIdx, setView }) {
 }
 
 // ============= SIDE BET MODAL =============
-function SideBetModal({ holeIdx, onAdd, onClose }) {
-  const [betType, setBetType] = useState('1v1'); // '1v1' or 'everyone'
+function SideBetModal({ holeIdx, onAdd, onClose, round, roundScores, initialType }) {
+  const [betType, setBetType] = useState(initialType || '1v1'); // '1v1' | 'everyone' | 'ou' (pledge double-bogey O/U)
   const [player1, setPlayer1] = useState(PLAYERS[0]);
   const [player2, setPlayer2] = useState(PLAYERS[1]);
   const [amount, setAmount] = useState('5');
@@ -3050,9 +3058,31 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
               }}
             >EVERYONE IN</button>
           </div>
+          {ouConfig() && round && (
+            <button
+              onClick={() => setBetType('ou')}
+              style={{
+                width: '100%', marginTop: '4px', padding: '10px',
+                background: betType === 'ou' ? '#c44b4b' : 'transparent',
+                border: `1px solid ${betType === 'ou' ? '#c44b4b' : 'rgba(196, 75, 75, 0.5)'}`,
+                color: betType === 'ou' ? '#0a1f0f' : '#e07a5f',
+                borderRadius: '14px', fontSize: '11px', letterSpacing: '0.4px', fontWeight: betType === 'ou' ? 700 : 400,
+              }}
+            >🎰 {lbName(ouConfig().player).toUpperCase()} DOUBLE BOGEY O/U</button>
+          )}
         </div>
 
-        {betType === '1v1' ? (
+        {betType === 'ou' && (
+          <>
+            <MarshOUCard round={round} holeIdx={holeIdx} roundScores={roundScores} />
+            <button
+              onClick={onClose}
+              style={{ width: '100%', marginTop: '14px', padding: '12px', background: '#c090d0', border: 'none', color: '#0a1f0f', borderRadius: '14px', fontSize: '12px', letterSpacing: '0.8px', fontWeight: 700 }}
+            >DONE</button>
+          </>
+        )}
+
+        {betType === 'ou' ? null : betType === '1v1' ? (
           <>
             {/* Player 1 */}
             <div style={{ marginBottom: '14px' }}>
@@ -3072,7 +3102,7 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
                       fontFamily: 'inherit', letterSpacing: '-0.1px',
                       fontWeight: player1 === p ? 700 : 400,
                     }}
-                  >{p}</button>
+                  >{lbName(p)}</button>
                 ))}
               </div>
             </div>
@@ -3099,7 +3129,7 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
                       opacity: p === player1 ? 0.3 : 1,
                     }}
                     disabled={p === player1}
-                  >{p}</button>
+                  >{lbName(p)}</button>
                 ))}
               </div>
             </div>
@@ -3124,6 +3154,7 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
           </div>
         )}
 
+        {betType !== 'ou' && (<>
         {/* Comment */}
         <div style={{ marginBottom: '16px' }}>
           <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '6px' }}>WHAT'S THE BET? <span style={{ opacity: 0.5 }}>(optional)</span></div>
@@ -3215,6 +3246,7 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
             }}
           >LOCK IT IN</button>
         </div>
+        </>)}
       </div>
     </div>
   );
@@ -3236,7 +3268,7 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
     for (const p of PLAYERS) {
       const v = parseInt(preds[p], 10);
       if (isNaN(v) || v < 50 || v > 150) {
-        alert(`Enter a valid score for ${p} (50-150)`);
+        alert(`Enter a valid score for ${lbName(p)} (50-150)`);
         return;
       }
       out[p] = v;
@@ -3309,7 +3341,7 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
         {/* Per-player input */}
         {PLAYERS.map((p) => (
           <div key={p} style={{ marginBottom: '12px' }}>
-            <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '4px' }}>{p}'S GUESS</div>
+            <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '4px' }}>{lbName(p).toUpperCase()}'S GUESS</div>
             <input
               type="number"
               inputMode="numeric"
@@ -3501,7 +3533,7 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
                     display: 'flex',
                     alignItems: 'center',
                   }}>
-                    {p}
+                    {lbName(p)}
                   </div>
                   {holeNumbers.map((h) => {
                     const score = getScoreForHole(p, h);
@@ -3646,7 +3678,7 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
                     fontSize: '13px',
                     alignItems: 'center',
                   }}>
-                    <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{p}</span>
+                    <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(p)}</span>
                     <span style={{ textAlign: 'right', opacity: 0.7, fontSize: '11px' }}>
                       GROSS <span style={{ color: '#f4ead5', fontWeight: 600, fontSize: '14px', marginLeft: '4px' }}>{gross != null ? gross : '—'}</span>
                     </span>
@@ -3815,7 +3847,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
                   }}>
                     <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                       {isWinner && <Trophy size={11} style={{ color: '#d4a574' }} />}
-                      {p}
+                      {lbName(p)}
                     </span>
                     <span style={{ textAlign: 'center', fontSize: '11px', opacity: 0.85 }}>
                       <span style={{ opacity: 0.55, fontSize: '9px' }}>guess</span><br/>
@@ -3844,7 +3876,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
                 <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '6px', textAlign: 'center', fontStyle: 'italic' }}>
                   {pred.winners.length === 1
                     ? `${pred.winners[0]} called it closest · won $${Math.round(pred.payouts[pred.winners[0]])}`
-                    : `Tied · ${pred.winners.join(' & ')} split the pot`}
+                    : `Tied · ${pred.winners.map(lbName).join(' & ')} split the pot`}
                 </div>
               )}
             </div>
@@ -3939,7 +3971,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '13px' }}>
               {(results.strokePayouts[p] || 0) > 0 && (results.strokePayouts[p] === Math.max(...PLAYERS.map((q) => results.strokePayouts[q] || 0))) && <Crown size={11} style={{ color: '#d4a574' }} />}
-              {p}
+              {lbName(p)}
             </div>
             <div style={{ textAlign: 'right', fontSize: '13px' }}>{results.grossStrokes[p] || '—'}</div>
             <div style={{ textAlign: 'right', fontSize: '11px', opacity: 0.6 }}>
@@ -3963,7 +3995,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: `1.1fr repeat(${PLAYERS.length}, 0.6fr)`, gap: '4px', fontSize: '9px', opacity: 0.5, letterSpacing: '0.4px', marginBottom: '4px' }}>
             <div></div>
-            {PLAYERS.map((p) => <div key={p} style={{ textAlign: 'center' }}>{p.toUpperCase().slice(0, 6)}</div>)}
+            {PLAYERS.map((p) => <div key={p} style={{ textAlign: 'center' }}>{lbName(p).toUpperCase().slice(0, 6)}</div>)}
           </div>
           {results.nassau.segments.map((seg) => (
             <div key={seg.key} style={{ display: 'grid', gridTemplateColumns: `1.1fr repeat(${PLAYERS.length}, 0.6fr)`, gap: '4px', padding: '5px 0', alignItems: 'center', borderTop: '1px solid rgba(212, 165, 116, 0.1)' }}>
@@ -4000,7 +4032,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
           </div>
           {PLAYERS.map((p) => (
             <div key={p} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.6fr 0.6fr', gap: '6px', padding: '4px 0', fontSize: '13px' }}>
-              <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{p}</span>
+              <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(p)}</span>
               <span style={{ textAlign: 'right', color: '#d4a574', fontWeight: 600 }}>
                 {results.matchPoints[p] >= 0 ? '+' : ''}{results.matchPoints[p]}
               </span>
@@ -4019,7 +4051,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
         </div>
         {PLAYERS.map((p) => (
           <div key={p} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: '12px' }}>
-            <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{p}</span>
+            <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(p)}</span>
             <span style={{ opacity: 0.7 }}>
               {results.snakesByPlayer[p]?.count || 0} snake{(results.snakesByPlayer[p]?.count || 0) !== 1 ? 's' : ''}
             </span>
@@ -4122,7 +4154,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
             const payout = Math.round(results.ctpPayouts?.[p] || 0);
             return (
               <div key={p} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: '12px' }}>
-                <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{p}</span>
+                <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(p)}</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ opacity: 0.7 }}>{count} CTP</span>
                   <span style={{ color: payout >= 0 ? '#6b9e4e' : '#c44b4b', fontWeight: 700, minWidth: '40px', textAlign: 'right' }}>
@@ -4765,7 +4797,7 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
                   const roundTotal = (results.strokePayouts[p] || 0) + (results.snakePayouts[p] || 0) + (results.ctpPayouts?.[p] || 0) + (tripComplete ? (results.matchPayouts[p] || 0) : 0);
                   return (
                     <div key={p} style={{ textAlign: 'center' }}>
-                      <div style={{ opacity: 0.55, fontSize: '10px', marginBottom: '1px' }}>{p}</div>
+                      <div style={{ opacity: 0.55, fontSize: '10px', marginBottom: '1px' }}>{lbName(p)}</div>
                       <div style={{ fontWeight: 600, color: roundTotal >= 0 ? '#6b9e4e' : '#c44b4b' }}>
                         {roundTotal >= 0 ? '+' : ''}${roundTotal}
                       </div>
@@ -4830,10 +4862,10 @@ function Settlements({ debts, netDebts }) {
             }}>
               <div style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <PlayerAvatar player={d.from} size={24} />
-                <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', color: '#c44b4b' }}>{d.from}</span>
+                <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', color: '#c44b4b' }}>{lbName(d.from)}</span>
                 <span style={{ opacity: 0.5, margin: '0 4px' }}>→</span>
                 <PlayerAvatar player={d.to} size={24} />
-                <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', color: '#6b9e4e' }}>{d.to}</span>
+                <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', color: '#6b9e4e' }}>{lbName(d.to)}</span>
               </div>
               <div style={{ fontSize: '16px', fontWeight: 700, color: '#d4a574' }}>${d.amount}</div>
             </div>
@@ -4863,9 +4895,9 @@ function Settlements({ debts, netDebts }) {
                 padding: '5px 0', fontSize: '11px', opacity: 0.8,
               }}>
                 <div>
-                  <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{d.from}</span>
+                  <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(d.from)}</span>
                   <span style={{ opacity: 0.5, margin: '0 6px' }}>owes</span>
-                  <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{d.to}</span>
+                  <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{lbName(d.to)}</span>
                 </div>
                 <div style={{ fontWeight: 600, color: '#d4a574' }}>${d.amount}</div>
               </div>
