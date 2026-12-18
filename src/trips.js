@@ -203,7 +203,8 @@ export const TRIPS = [
     annual: 'Bonus Trip',
     title: 'Herbtown Bonus Trip · Streamsong',
     dates: 'March 24–27, 2027',
-    logo: null, // no Streamsong logo yet — drop one in public/ and set it here
+    logo: '/streamsong_2027_logo.jpg',
+    logoRound: true, // circular badge on a white square: crop to the circle
     dbPrefix: 'trips/streamsong_2027',
     players: ['Frosty', 'Herby', 'Carlos', 'Marshall'],
     pledge: 'Marshall',

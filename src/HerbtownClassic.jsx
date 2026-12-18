@@ -474,6 +474,7 @@ function HerbtownLogo() {
         display: 'block',
         margin: '0 auto',
         filter: 'drop-shadow(0 6px 16px rgba(0, 0, 0, 0.35))',
+        ...(TRIP.logoRound ? { borderRadius: '50%', clipPath: 'circle(48.6% at 50% 50%)', maxWidth: '300px' } : {}),
       }}
     />
   );
@@ -513,8 +514,8 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
       <div style={{ textAlign: 'center', marginBottom: '20px', paddingTop: '8px' }}>
         <HerbtownLogo />
         {trip.id !== 'bigcedar_2026' && (
-          <div style={{ marginTop: '6px' }}>
-            <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '26px', color: '#f4ead5' }}>{trip.name}</div>
+          <div style={{ marginTop: trip.logo ? '12px' : '6px' }}>
+            {!trip.logo && <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '26px', color: '#f4ead5' }}>{trip.name}</div>}
             <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574' }}>
               {trip.annual.toUpperCase()} · {trip.dates.toUpperCase()}
             </div>
