@@ -1700,7 +1700,9 @@ function TeeBadge({ tee, size = 'sm' }) {
 }
 
 // Circular player headshot sticker
-const PLAYER_PHOTOS = ['frosty', 'herby', 'carlos'];
+const PLAYER_PHOTOS = ['frosty', 'herby', 'carlos', 'marshall'];
+// Full photos (not cut-outs) are cropped into a circle
+const PLAYER_PHOTO_FILES = { marshall: { src: '/marshall.jpg', circle: true } };
 function PlayerAvatar({ player, size = 24, showBorder = false }) {
   if (!player || !PLAYERS.includes(player)) return null;
   if (!PLAYER_PHOTOS.includes(player.toLowerCase())) {
@@ -1715,7 +1717,22 @@ function PlayerAvatar({ player, size = 24, showBorder = false }) {
       }}>{player[0]}</span>
     );
   }
-  const src = `/${player.toLowerCase()}.png`;
+  const file = PLAYER_PHOTO_FILES[player.toLowerCase()];
+  const src = file?.src || `/${player.toLowerCase()}.png`;
+  if (file?.circle) {
+    return (
+      <img
+        src={src}
+        alt={player}
+        style={{
+          width: `${size}px`, height: `${size}px`, objectFit: 'cover', borderRadius: '50%', flexShrink: 0,
+          display: 'inline-block', verticalAlign: 'middle',
+          border: showBorder ? '2px solid #d4a574' : '1px solid rgba(212, 165, 116, 0.5)',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.5)',
+        }}
+      />
+    );
+  }
   return (
     <img
       src={src}
