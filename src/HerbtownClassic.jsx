@@ -59,6 +59,20 @@ activateTrip(TRIP);
 // { Frosty: 0, Herby: 0, ... } for the active trip's players
 const zeroMap = () => Object.fromEntries(PLAYERS.map((p) => [p, 0]));
 
+// Players in team order for a 2v2 round (team A, then team B); everyone else in trip order
+const teamOrder = (round) => (round?.teams?.length === 2 ? [...round.teams[0], ...round.teams[1]] : PLAYERS);
+// Index where team B starts (where the "vs" goes), or null when there are no fixed teams
+const teamSplit = (round) => (round?.teams?.length === 2 ? round.teams[0].length : null);
+function VsDivider() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '2px 4px' }}>
+      <div style={{ flex: 1, height: '1px', background: 'rgba(212, 165, 116, 0.3)' }} />
+      <span style={{ fontSize: '10px', letterSpacing: '1.5px', fontWeight: 700, color: '#d4a574' }}>VS</span>
+      <div style={{ flex: 1, height: '1px', background: 'rgba(212, 165, 116, 0.3)' }} />
+    </div>
+  );
+}
+
 // Name shown on standings / ledger (e.g. Marshall → "Limp Dick")
 const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
 
@@ -661,11 +675,11 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
                 </div>
                 {!isLocked && (
                   <div style={{ display: 'flex', gap: '4px', marginTop: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {PLAYERS.map((p) => (
-                      <span key={p} style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', opacity: 0.75 }}>
+                    {teamOrder(r).map((p, i) => (
+                      <React.Fragment key={p}>{i === teamSplit(r) && <span style={{ fontSize: '9px', fontWeight: 700, opacity: 0.5, padding: '0 2px' }}>vs</span>}<span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', opacity: 0.75 }}>
                         <span style={{ opacity: 0.7 }}>{lbName(p)}:</span>
                         <TeeBadge tee={r.tees[p]} />
-                      </span>
+                      </span></React.Fragment>
                     ))}
                   </div>
                 )}
@@ -1220,14 +1234,16 @@ function LiveTracker({ scores, setRoundIdx, setView }) {
       </div>
 
       {/* Per-player running line */}
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${PLAYERS.length}, 1fr)`, gap: '8px', fontSize: '10px' }}>
-        {PLAYERS.map((p) => {
+      <div style={{ display: 'grid', gridTemplateColumns: teamSplit(activeRound) != null ? `repeat(${teamSplit(activeRound)}, 1fr) 14px repeat(${PLAYERS.length - teamSplit(activeRound)}, 1fr)` : `repeat(${PLAYERS.length}, 1fr)`, gap: '8px', fontSize: '10px' }}>
+        {teamOrder(activeRound).map((p, colIdx) => {
           const score = running[p];
           const par = parThrough(p);
           const toPar = score - par;
           const toParLabel = holesCompleted[p] === 0 ? '—' : (toPar === 0 ? 'E' : (toPar > 0 ? `+${toPar}` : `${toPar}`));
           const toParColor = toPar < 0 ? '#6b9e4e' : (toPar > 0 ? '#c44b4b' : '#d4a574');
           return (
+            <React.Fragment key={p}>
+            {colIdx === teamSplit(activeRound) && <div style={{ alignSelf: 'center', textAlign: 'center', fontSize: '9px', fontWeight: 700, opacity: 0.5 }}>vs</div>}
             <div key={p} style={{ padding: '6px', background: 'rgba(0,0,0,0.25)', borderRadius: '14px', textAlign: 'center' }}>
               <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '11px', color: '#d4a574', marginBottom: '2px' }}>{lbName(p)}</div>
               <div style={{ fontSize: '18px', fontWeight: 700, color: toParColor, lineHeight: 1 }}>{toParLabel}</div>
@@ -1235,6 +1251,7 @@ function LiveTracker({ scores, setRoundIdx, setView }) {
                 {holesCompleted[p] === 0 ? 'not yet' : `thru ${holesCompleted[p]}`}
               </div>
             </div>
+          </React.Fragment>
           );
         })}
       </div>
@@ -2432,7 +2449,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
 
       {/* Player rows */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
-        {PLAYERS.map((p) => {
+        {teamOrder(round).map((p, rowIdx) => {
           const gross = holeScores[p] || '';
           const strokesThisHole = round.type === 'standard' ? getHandicapStrokesPerHole(round.strokes[p], round.handicapIndex)[holeIdx] || 0 : 0;
           const isSnake = snakeHolders.includes(p);
@@ -2440,6 +2457,8 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
           const hasStroke = strokesThisHole > 0;
 
           return (
+            <React.Fragment key={p}>
+            {rowIdx === teamSplit(round) && <VsDivider />}
             <div key={p} style={{
               display: 'grid',
               gridTemplateColumns: '1fr auto auto',
@@ -2540,6 +2559,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                 )}
               </div>
             </div>
+          </React.Fragment>
           );
         })}
       </div>
@@ -3527,7 +3547,7 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
               </div>
             )}
             {/* Player rows */}
-            {PLAYERS.map((p, idx) => {
+            {teamOrder(round).map((p, idx) => {
               const subTotal = computeSubTotal(p, startHole, holeCount);
               return (
                 <div key={p} style={{
@@ -3676,7 +3696,7 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
               <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '8px', textAlign: 'center' }}>
                 TOTAL
               </div>
-              {PLAYERS.map((p, idx) => {
+              {teamOrder(round).map((p, idx) => {
                 const gross = results.grossStrokes[p];
                 const net = results.netStrokes[p];
                 return (
