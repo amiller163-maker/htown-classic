@@ -222,7 +222,8 @@ export const TRIPS = [
     // Shot clock for Marshall's pre-swing routine
     swingTimer: { player: 'Marshall', limit: 30 },
     rules: {
-      matchFormat: '2v2', // fixed partners each round, best net ball per hole
+      matchFormat: '2v2', // fixed partners each round
+      matchScoring: 'lowHigh', // 2 points a hole: team low net vs low net, team high net vs high net
       matchPointValue: 4, // TBD — not in Brad's sheet yet
       strokeFormat: 'nassau', // individual net: front / back / overall, per person
       nassau: { front: 25, back: 25, overall: 40 },

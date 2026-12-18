@@ -2382,6 +2382,19 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
       matchResult = { winner: 'team', text: `${w.map(lbName).join(' & ')} win the hole · +1 each` };
     }
   }
+  if (sides && !soloPlayer && RULES.matchScoring === 'lowHigh' && PLAYERS.every((p) => netScores[p] != null)) {
+    const { points } = teamHolePoints(sides, netScores);
+    const names = (team) => team.map(lbName).join(' & ');
+    const low = points.find((pt) => pt.kind === 'low');
+    const high = points.find((pt) => pt.kind === 'high');
+    if (!low && !high) matchResult = { winner: 'tie', text: 'Low & high halved · no points' };
+    else if (low && high && low.winners === high.winners) matchResult = { winner: 'team', text: `${names(low.winners)} sweep low + high · +2 each` };
+    else if (low && high) matchResult = { winner: 'team', text: `Low: ${names(low.winners)} · High: ${names(high.winners)} · +1 each` };
+    else {
+      const pt = low || high;
+      matchResult = { winner: 'team', text: `${names(pt.winners)} win ${pt.kind} (${pt.kind === 'low' ? 'high' : 'low'} halved) · +1 each` };
+    }
+  }
 
   return (
     <div style={{
@@ -4054,7 +4067,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
       {round.type === 'standard' && (
         <div style={{ marginBottom: '14px', paddingTop: '10px', borderTop: '1px solid rgba(212, 165, 116, 0.2)' }}>
           <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '0.8px', marginBottom: '6px' }}>
-            MATCH PLAY{RULES.matchFormat === '2v2' ? ' · 2v2 BEST BALL' : ''} · POINTS BANK · ${MATCH_POINT_VALUE}/pt at trip end
+            MATCH PLAY{RULES.matchFormat === '2v2' ? (RULES.matchScoring === 'lowHigh' ? ' · 2v2 LOW + HIGH NET' : ' · 2v2 BEST BALL') : ''} · POINTS BANK · ${MATCH_POINT_VALUE}/pt at trip end
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.6fr 0.6fr', gap: '6px', fontSize: '9px', opacity: 0.5, letterSpacing: '0.4px', marginBottom: '4px' }}>
             <div>PLAYER</div>
@@ -4486,6 +4499,22 @@ function getHoleSides(round, h) {
   return null;
 }
 
+// 2v2 points on a hole, given each player's net. Low+high scoring: one point for the better
+// team low net, one for the better team high net. Otherwise one point for the best ball.
+// Returns [{ kind: 'low'|'high'|'best', winners, losers }] — halved points are left out —
+// and how many points were in play.
+function teamHolePoints(sides, net) {
+  const kinds = RULES.matchScoring === 'lowHigh' ? ['low', 'high'] : ['best'];
+  const pick = (side, kind) => (kind === 'high' ? Math.max : Math.min)(...side.map((p) => net[p]));
+  const points = [];
+  kinds.forEach((kind) => {
+    const a = pick(sides.sideA, kind), b = pick(sides.sideB, kind);
+    if (a === b) return;
+    points.push(a < b ? { kind, winners: sides.sideA, losers: sides.sideB } : { kind, winners: sides.sideB, losers: sides.sideA });
+  });
+  return { points, inPlay: kinds.length };
+}
+
 // Each loser pays `amount`, split evenly among the winners. Returns debts [{from,to,amount}].
 function loserPaysEach(winners, losers, amount) {
   const out = [];
@@ -4593,7 +4622,8 @@ function computeRoundResults(round, scores, snakes, ctp) {
   }
   const strokePayouts = debtsToPayouts(strokeDebts);
 
-  // Match play: each hole the side with the lowest net ball wins.
+  // Match play: 2v1 — the side with the lowest net ball wins the hole.
+  // 2v2 — see teamHolePoints (low + high net = 2 points a hole on Streamsong).
   // Winners +1 point each (a solo 2v1 winner gets +2); money is ${MATCH_POINT_VALUE}/pt.
   const matchPoints = zeroMap();
   const matchDetails = []; // debts [{from,to,amount}] per hole won
@@ -4602,6 +4632,15 @@ function computeRoundResults(round, scores, snakes, ctp) {
     if (!sides) break;
     const holeScores = roundScores[h] || {};
     if (!PLAYERS.every((p) => holeScores[p] != null && holeScores[p] !== '')) continue;
+    if (!sides.soloPlayer) {
+      const net = Object.fromEntries(PLAYERS.map((p) => [p, holeNet(round, holeScores, p, h) ?? 99]));
+      teamHolePoints(sides, net).points.forEach(({ winners, losers }) => {
+        winners.forEach((w) => { matchPoints[w] += 1; });
+        losers.forEach((l) => { matchPoints[l] -= 1; });
+        matchDetails.push(...loserPaysEach(winners, losers, MATCH_POINT_VALUE));
+      });
+      continue;
+    }
     const best = (side) => Math.min(...side.map((p) => holeNet(round, holeScores, p, h) ?? 99));
     const a = best(sides.sideA);
     const b = best(sides.sideB);
