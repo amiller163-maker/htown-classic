@@ -208,6 +208,14 @@ export const TRIPS = [
     dbPrefix: 'trips/streamsong_2027',
     players: ['Frosty', 'Herby', 'Carlos', 'Marshall'],
     pledge: 'Marshall',
+    // Graded every hole: ✓ / ✗ per item, rolled up into his report card
+    pledgeCriteria: [
+      { id: 'pace', icon: '🏃', label: 'Kept pace of play' },
+      { id: 'pickup', icon: '🫳', label: 'Picked up when he should have' },
+      { id: 'swing', icon: '⏱', label: 'Swung inside the shot clock' },
+      { id: 'etiquette', icon: '🎩', label: 'Proper etiquette' },
+      { id: 'attitude', icon: '🤐', label: 'No bitching or excuses' },
+    ],
     // What the standings / ledger call people (data keeps the real name)
     leaderboardNames: { Marshall: 'Limp Dick' },
     // Every hole: everyone else can take the over/under on Marshall's gross double bogey

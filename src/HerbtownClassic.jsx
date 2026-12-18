@@ -63,7 +63,7 @@ const zeroMap = () => Object.fromEntries(PLAYERS.map((p) => [p, 0]));
 const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
 
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
-let EXTRAS = { ou: {}, swings: {}, ghin: {}, locks: {}, patch: () => {} };
+let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, patch: () => {} };
 
 // ============= MARSH OVER/UNDER =============
 // Every hole, the other players can take the over or under on the pledge making double bogey
@@ -369,7 +369,7 @@ export default function HerbtownClassic() {
     await write(dbPath('ghin'), null);
   };
 
-  EXTRAS = { ou, swings, ghin, locks, patch };
+  EXTRAS = { ou, swings, ghin, pledge, locks, patch };
 
   if (loading) {
     return (
@@ -790,28 +790,124 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
 }
 
 // ============= PLEDGE TRACKER =============
-// A rookie's tasks for the trip. Anyone can add tasks and mark them done or failed;
-// the brothers rule on the final verdict (passed → invited to future trips).
-function PledgeTracker({ player, pledge, savePledge }) {
-  const [draft, setDraft] = useState('');
-  const tasks = Object.entries(pledge?.tasks || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
-  const verdict = pledge?.verdict || 'pending';
-  const done = tasks.filter(([, t]) => t.status === 'done').length;
-  const failed = tasks.filter(([, t]) => t.status === 'failed').length;
+// The pledge is graded hole by hole; the home screen shows his report card and the
+// brothers rule on the final verdict (passed → invited to future trips).
+// ============= PLEDGE: HOLE-BY-HOLE REVIEW =============
+// pledge/holes/<roundId>/<holeIdx>/<criterionId> = 'pass' | 'fail'
+// The shot clock and the "picked up" button fill in their items automatically
+// until someone sets them by hand.
+function pledgeAuto(round, holeIdx, critId) {
+  if (critId === 'swing' && TRIP.swingTimer) {
+    const times = Object.values(EXTRAS.swings?.[round.id] || {}).filter((t) => t.hole === holeIdx + 1);
+    if (times.some((t) => t.secs > TRIP.swingTimer.limit)) return 'fail';
+  }
+  if (critId === 'pickup' && EXTRAS.ou?.[round.id]?.[holeIdx]?._pickup) return 'pass';
+  return null;
+}
+function pledgeMark(round, holeIdx, critId) {
+  return EXTRAS.pledge?.holes?.[round.id]?.[holeIdx]?.[critId] || pledgeAuto(round, holeIdx, critId);
+}
+// Tally every graded hole: { pass, fail, byCrit: {id:{pass,fail}}, byRound: {roundId:{pass,fail}}, holes }
+function pledgeTally() {
+  const crit = TRIP.pledgeCriteria || [];
+  const t = { pass: 0, fail: 0, holes: 0, byCrit: {}, byRound: {}, worst: null };
+  crit.forEach((c) => { t.byCrit[c.id] = { pass: 0, fail: 0 }; });
+  ROUNDS.forEach((round) => {
+    for (let h = 0; h < (round.holes || 18); h++) {
+      let p = 0, f = 0;
+      crit.forEach((c) => {
+        const m = pledgeMark(round, h, c.id);
+        if (m === 'pass') { p++; t.byCrit[c.id].pass++; }
+        if (m === 'fail') { f++; t.byCrit[c.id].fail++; }
+      });
+      if (p + f === 0) continue;
+      t.holes++;
+      t.pass += p; t.fail += f;
+      const br = (t.byRound[round.id] = t.byRound[round.id] || { pass: 0, fail: 0 });
+      br.pass += p; br.fail += f;
+      if (!t.worst || f > t.worst.fails) t.worst = { round, hole: h + 1, fails: f };
+    }
+  });
+  return t;
+}
+const pledgeGrade = (pass, fail) => {
+  if (pass + fail === 0) return { letter: '—', pct: null, color: 'rgba(244,234,213,0.4)' };
+  const pct = Math.round((pass / (pass + fail)) * 100);
+  const letter = pct >= 90 ? 'A' : pct >= 80 ? 'B' : pct >= 70 ? 'C' : pct >= 60 ? 'D' : 'F';
+  const color = pct >= 80 ? '#6b9e4e' : pct >= 70 ? '#d4a574' : '#c44b4b';
+  return { letter, pct, color };
+};
 
+function PledgeHoleCard({ round, holeIdx }) {
+  const crit = TRIP.pledgeCriteria;
+  const player = TRIP.pledge;
+  const locked = !!EXTRAS.locks?.[round.id];
+  const set = EXTRAS.pledge?.holes?.[round.id]?.[holeIdx] || {};
+  const toggle = (id, v) => {
+    if (locked) return;
+    const cur = pledgeMark(round, holeIdx, id);
+    // tapping the active choice clears it (falls back to any automatic mark)
+    EXTRAS.patch('pledge', ['holes', round.id, holeIdx, id], cur === v && set[id] ? null : v);
+  };
+  const marks = crit.map((c) => pledgeMark(round, holeIdx, c.id));
+  const p = marks.filter((m) => m === 'pass').length;
+  const f = marks.filter((m) => m === 'fail').length;
+  const swingsHere = TRIP.swingTimer
+    ? Object.values(EXTRAS.swings?.[round.id] || {}).filter((t) => t.hole === holeIdx + 1).map((t) => t.secs)
+    : [];
+
+  return (
+    <div style={{ marginTop: '10px', padding: '10px 12px', background: 'rgba(192, 144, 208, 0.07)', border: '1px solid rgba(192, 144, 208, 0.45)', borderRadius: '14px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <PlayerAvatar player={player} size={20} />
+          <span style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#c090d0', fontWeight: 700 }}>PLEDGE REVIEW · HOLE {holeIdx + 1}</span>
+        </div>
+        <span style={{ fontSize: '11px', fontWeight: 700, color: f > 0 ? '#c44b4b' : p > 0 ? '#6b9e4e' : 'rgba(244,234,213,0.4)' }}>
+          {p + f === 0 ? 'not graded' : `${p}/${p + f}`}
+        </span>
+      </div>
+      {crit.map((c, i) => {
+        const m = marks[i];
+        const auto = !set[c.id] && m;
+        return (
+          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 0', borderTop: i ? '1px solid rgba(192, 144, 208, 0.15)' : 'none' }}>
+            <span style={{ width: '18px', textAlign: 'center' }}>{c.icon}</span>
+            <span style={{ flex: 1, fontSize: '12px', color: m === 'fail' ? '#e07a5f' : '#f4ead5' }}>
+              {c.label}
+              {c.id === 'swing' && swingsHere.length > 0 && (
+                <span style={{ fontSize: '10px', opacity: 0.7 }}> · {swingsHere.map((x) => x + 's').join(', ')}</span>
+              )}
+              {auto && <span style={{ fontSize: '9px', opacity: 0.5 }}> · auto</span>}
+            </span>
+            {['pass', 'fail'].map((v) => {
+              const on = m === v;
+              const col = v === 'pass' ? '#6b9e4e' : '#c44b4b';
+              return (
+                <button
+                  key={v}
+                  onClick={() => toggle(c.id, v)}
+                  disabled={locked}
+                  style={{
+                    width: '34px', height: '28px', borderRadius: '10px', fontSize: '13px', fontWeight: 700,
+                    background: on ? col : 'transparent', border: '1px solid ' + col + '99',
+                    color: on ? '#0a1f0f' : col, opacity: locked && !on ? 0.35 : 1,
+                  }}
+                >{v === 'pass' ? '✓' : '✗'}</button>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PledgeTracker({ player, pledge, savePledge }) {
+  const verdict = pledge?.verdict || 'pending';
+  const tally = pledgeTally();
+  const overall = pledgeGrade(tally.pass, tally.fail);
   const save = (next) => savePledge({ ...pledge, ...next });
-  const setTask = (id, value) => {
-    const nextTasks = { ...(pledge?.tasks || {}) };
-    if (value == null) delete nextTasks[id];
-    else nextTasks[id] = value;
-    save({ tasks: nextTasks });
-  };
-  const addTask = () => {
-    const text = draft.trim();
-    if (!text) return;
-    setTask(Date.now().toString(), { text, status: 'pending' });
-    setDraft('');
-  };
   const rule = (v) => {
     const label = v === 'passed' ? `welcome ${player} into Herbtown` : v === 'failed' ? `blackball ${player}` : 'reopen the pledge';
     if (confirm(`Are you sure you want to ${label}?`)) save({ verdict: v });
@@ -841,59 +937,54 @@ function PledgeTracker({ player, pledge, savePledge }) {
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: verdictStyle.color, fontWeight: 700 }}>{verdictStyle.label}</div>
-          <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '2px' }}>{done} done · {failed} failed · {tasks.length - done - failed} open</div>
+          <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '2px' }}>{tally.holes} hole{tally.holes === 1 ? '' : 's'} graded</div>
         </div>
       </div>
 
-      {tasks.length === 0 && (
+      {tally.holes === 0 ? (
         <div style={{ fontSize: '11px', opacity: 0.6, fontStyle: 'italic', textAlign: 'center', padding: '4px 0 8px' }}>
-          No pledge tasks yet. Add them below.
+          Grade him on every hole: pace, picking up, shot clock, etiquette, attitude. Report card builds here.
         </div>
-      )}
-      {tasks.map(([id, t]) => (
-        <div key={id} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 0', borderTop: '1px solid rgba(192, 144, 208, 0.2)' }}>
-          <div style={{
-            flex: 1, fontSize: '12px',
-            textDecoration: t.status === 'failed' ? 'line-through' : 'none',
-            color: t.status === 'done' ? '#6b9e4e' : t.status === 'failed' ? '#c44b4b' : '#f4ead5',
-          }}>
-            {t.status === 'done' ? '✓ ' : t.status === 'failed' ? '✗ ' : '○ '}{t.text}
+      ) : (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '6px 0 10px' }}>
+            <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '52px', lineHeight: 1, color: overall.color, width: '56px', textAlign: 'center' }}>{overall.letter}</div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '12px' }}>{overall.pct}% of checks passed</div>
+              <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '2px' }}>
+                {tally.pass} ✓ · {tally.fail} ✗
+                {tally.worst && tally.worst.fails > 0 && <> · worst: {tally.worst.round.name} #{tally.worst.hole} ({tally.worst.fails}✗)</>}
+              </div>
+            </div>
           </div>
-          {['done', 'failed'].map((st) => (
-            <button
-              key={st}
-              onClick={() => setTask(id, { ...t, status: t.status === st ? 'pending' : st })}
-              style={{
-                width: '28px', height: '24px', fontSize: '11px', borderRadius: '14px',
-                background: t.status === st ? (st === 'done' ? '#6b9e4e' : '#c44b4b') : 'transparent',
-                border: `1px solid ${st === 'done' ? 'rgba(107, 158, 78, 0.6)' : 'rgba(196, 75, 75, 0.6)'}`,
-                color: t.status === st ? '#0a1f0f' : (st === 'done' ? '#6b9e4e' : '#c44b4b'),
-              }}
-            >{st === 'done' ? '✓' : '✗'}</button>
-          ))}
-          <button
-            onClick={() => confirm(`Delete "${t.text}"?`) && setTask(id, null)}
-            style={{ background: 'transparent', border: 'none', color: 'rgba(244, 234, 213, 0.35)', fontSize: '11px' }}
-          >🗑</button>
-        </div>
-      ))}
-
-      <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && addTask()}
-          placeholder="Add a pledge task…"
-          style={{
-            flex: 1, padding: '8px', fontSize: '12px', borderRadius: '14px',
-            background: '#0a1f0f', border: '1px solid rgba(192, 144, 208, 0.4)', color: '#f4ead5',
-          }}
-        />
-        <button
-          onClick={addTask}
-          style={{ padding: '8px 12px', background: 'rgba(192, 144, 208, 0.2)', border: '1px solid #c090d0', color: '#c090d0', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.4px', fontWeight: 700 }}
-        >ADD</button>
-      </div>
+          {(TRIP.pledgeCriteria || []).map((c) => {
+            const b = tally.byCrit[c.id];
+            const g = pledgeGrade(b.pass, b.fail);
+            const total = b.pass + b.fail;
+            return (
+              <div key={c.id} style={{ display: 'grid', gridTemplateColumns: '18px 1fr 70px 34px', gap: '6px', alignItems: 'center', padding: '3px 0' }}>
+                <span style={{ textAlign: 'center', fontSize: '12px' }}>{c.icon}</span>
+                <span style={{ fontSize: '11px', opacity: 0.85 }}>{c.label}</span>
+                <div style={{ height: '6px', borderRadius: '3px', background: 'rgba(244,234,213,0.1)', overflow: 'hidden' }}>
+                  {total > 0 && <div style={{ width: g.pct + '%', height: '100%', background: g.color }} />}
+                </div>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: g.color, textAlign: 'right' }}>{total ? g.pct + '%' : '—'}</span>
+              </div>
+            );
+          })}
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '10px' }}>
+            {ROUNDS.filter((rd) => tally.byRound[rd.id]).map((rd) => {
+              const b = tally.byRound[rd.id];
+              const g = pledgeGrade(b.pass, b.fail);
+              return (
+                <div key={rd.id} style={{ padding: '4px 8px', borderRadius: '10px', background: 'rgba(0,0,0,0.25)', fontSize: '10px' }}>
+                  {rd.name} <span style={{ opacity: 0.55 }}>{rd.day.split(' ')[0].slice(0, 3)}</span> <b style={{ color: g.color }}>{g.letter}</b>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
         {verdict === 'pending' ? (
@@ -2407,6 +2498,8 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
       )}
 
       {ouConfig() && <MarshOUCard round={round} holeIdx={holeIdx} roundScores={roundScores} />}
+
+      {TRIP.pledgeCriteria && <PledgeHoleCard round={round} holeIdx={holeIdx} />}
 
       {/* Action buttons: Side bet + Clear hole */}
       <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
