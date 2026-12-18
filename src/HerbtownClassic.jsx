@@ -2481,30 +2481,33 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
               background: 'rgba(0,0,0,0.2)',
               borderRadius: '14px',
             }}>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                  {lbName(p)}
-                  <TeeBadge tee={resolveTeeForHole(round.tees[p], holeIdx, round)} />
-                  {(() => {
-                    const tee = resolveTeeForHole(round.tees[p], holeIdx, round);
-                    const yds = round.yardages?.[tee]?.[holeIdx];
-                    return yds ? (
-                      <span style={{ fontSize: '10px', color: '#d4a574', opacity: 0.85, fontWeight: 600, fontFamily: 'inherit' }}>
-                        {yds}y
-                      </span>
-                    ) : null;
-                  })()}
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                {/* line 1: name + stroke */}
+                <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap' }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{lbName(p)}</span>
                   {hasStroke && (
-                    <span style={{ fontSize: '9px', padding: '1px 4px', background: '#d4a574', color: '#0a1f0f', borderRadius: '14px', fontWeight: 700 }}>
+                    <span style={{ fontSize: '9px', padding: '1px 5px', background: '#d4a574', color: '#0a1f0f', borderRadius: '14px', fontWeight: 700, flexShrink: 0 }}>
                       +{strokesThisHole === 0.5 ? '½' : strokesThisHole}
                     </span>
                   )}
                 </div>
-                {netScores[p] != null && (
-                  <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '1px' }}>
-                    NET <span style={{ color: '#d4a574' }}>{netScores[p]}</span>
-                  </div>
-                )}
+                {/* line 2: tee · yardage · net */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '3px', fontSize: '10px', whiteSpace: 'nowrap' }}>
+                  <TeeBadge tee={resolveTeeForHole(round.tees[p], holeIdx, round)} />
+                  {(() => {
+                    const tee = resolveTeeForHole(round.tees[p], holeIdx, round);
+                    let yds = round.yardages?.[tee]?.[holeIdx];
+                    // combo with no official hole split: show both tees' yardage
+                    if (!yds && tee && tee.includes('/')) {
+                      const [t1, t2] = tee.split('/').map((t) => round.yardages?.[t]?.[holeIdx]);
+                      if (t1 && t2) yds = t1 === t2 ? t1 : `${t1}–${t2}`;
+                    }
+                    return yds ? <span style={{ color: '#d4a574', opacity: 0.85, fontWeight: 600 }}>{yds}y</span> : null;
+                  })()}
+                  {netScores[p] != null && (
+                    <span style={{ opacity: 0.6 }}>· NET <span style={{ color: '#d4a574' }}>{netScores[p]}</span></span>
+                  )}
+                </div>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
