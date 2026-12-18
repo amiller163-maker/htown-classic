@@ -1906,8 +1906,8 @@ function TeeBadge({ tee, size = 'sm' }) {
 
 // Circular player headshot sticker
 const PLAYER_PHOTOS = ['frosty', 'herby', 'carlos', 'marshall'];
-// Full photos (not cut-outs) are cropped into a circle
-const PLAYER_PHOTO_FILES = { marshall: { src: '/marshall.jpg', circle: true } };
+// Optional overrides for photos that aren't sticker cut-outs: { name: { src, circle: true } }
+const PLAYER_PHOTO_FILES = {};
 function PlayerAvatar({ player, size = 24, showBorder = false }) {
   if (!player || !PLAYERS.includes(player)) return null;
   if (!PLAYER_PHOTOS.includes(player.toLowerCase())) {
