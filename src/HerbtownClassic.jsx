@@ -68,16 +68,27 @@ let EXTRAS = { ou: {}, swings: {}, locks: {}, patch: () => {} };
 // ============= MARSH OVER/UNDER =============
 // Every hole, the other players can take the over or under on the pledge making double bogey
 // (gross). Over = triple or worse, under = bogey or better, double bogey exactly = push.
-// Each pick is a bet against the pledge himself.
+// Or take PICK UP at 2:1 — he gives up and picks up his ball (counts as an over too).
+// Each pick is a bet against the pledge himself. The pickup flag lives at ou/<round>/<hole>/_pickup.
 const ouConfig = () => TRIP.marshOU || null;
 const ouBettors = () => (ouConfig() ? PLAYERS.filter((p) => p !== ouConfig().player) : []);
+// 'pickup' | 'over' | 'under' | 'push' | null (not settled yet)
 function ouOutcome(round, h, roundScores) {
   const cfg = ouConfig();
   if (!cfg) return null;
+  if (EXTRAS.ou?.[round.id]?.[h]?._pickup) return 'pickup';
   const gross = parseInt(roundScores?.[h]?.[cfg.player], 10);
   if (isNaN(gross)) return null;
   const line = (round.pars[h] || 4) + cfg.overPar;
   return gross > line ? 'over' : gross < line ? 'under' : 'push';
+}
+// What a single pick pays (+ won from the pledge, - paid to him, 0 push)
+function ouPickResult(pick, outcome, value) {
+  if (!pick || !outcome) return null;
+  if (pick === 'pickup') return outcome === 'pickup' ? 2 * value : -value;
+  if (outcome === 'pickup') return pick === 'over' ? value : -value;
+  if (outcome === 'push') return 0;
+  return pick === outcome ? value : -value;
 }
 function computeOUDebts(round, scores) {
   const cfg = ouConfig();
@@ -86,11 +97,11 @@ function computeOUDebts(round, scores) {
   const debts = [];
   Object.keys(picks).forEach((h) => {
     const outcome = ouOutcome(round, Number(h), scores[round.id]);
-    if (!outcome || outcome === 'push') return;
     Object.entries(picks[h] || {}).forEach(([bettor, pick]) => {
       if (!PLAYERS.includes(bettor) || bettor === cfg.player) return;
-      if (pick === outcome) debts.push({ from: cfg.player, to: bettor, amount: cfg.value });
-      else debts.push({ from: bettor, to: cfg.player, amount: cfg.value });
+      const r = ouPickResult(pick, outcome, cfg.value);
+      if (r > 0) debts.push({ from: cfg.player, to: bettor, amount: r });
+      else if (r < 0) debts.push({ from: bettor, to: cfg.player, amount: -r });
     });
   });
   return debts;
@@ -2400,11 +2411,25 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
     if (closed) return;
     EXTRAS.patch('ou', [round.id, holeIdx, bettor], picks[bettor] === pick ? null : pick);
   };
+  const pickedUp = !!picks._pickup;
+  const togglePickup = () => {
+    if (locked) return;
+    if (pickedUp) {
+      EXTRAS.patch('ou', [round.id, holeIdx, '_pickup'], null);
+      return;
+    }
+    if (!confirm(cfg.player + ' picked up on hole ' + (holeIdx + 1) + '? Pick-up bets pay 2:1.')) return;
+    EXTRAS.patch('ou', [round.id, holeIdx, '_pickup'], true);
+    // A pickup goes on the card as the max (triple bogey) if no score is in yet
+    const cur = roundScores?.[holeIdx]?.[cfg.player];
+    if (cur == null || cur === '') EXTRAS.patch('scores', [round.id, holeIdx, cfg.player], String(par + 3));
+  };
   const his = roundScores?.[holeIdx]?.[cfg.player];
   const outcomeLabel = {
+    pickup: '🫳 PICKED UP — ' + cfg.player + ' waved the white flag',
     over: 'OVER — ' + cfg.player + ' made a ' + his + ' 🔥',
     under: 'UNDER — ' + cfg.player + ' saved it with a ' + his,
-    push: 'PUSH — dead on double bogey',
+    push: 'PUSH on the O/U — dead on double bogey',
   }[outcome];
 
   return (
@@ -2414,41 +2439,58 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
           🎰 {cfg.player.toUpperCase()} O/U DOUBLE BOGEY
         </div>
         <div style={{ fontSize: '10px', opacity: 0.75 }}>
-          line <span style={{ color: '#d4a574', fontWeight: 700 }}>{line}</span> · ${cfg.value} vs {cfg.player}
+          line <span style={{ color: '#d4a574', fontWeight: 700 }}>{line}</span> · ${cfg.value} · pick up 2:1
         </div>
       </div>
       {ouBettors().map((b) => {
         const pick = picks[b];
-        const result = outcome && pick ? (outcome === 'push' ? 'push' : pick === outcome ? 'won' : 'lost') : null;
+        const r = ouPickResult(pick, outcome, cfg.value);
+        const sideStyle = {
+          over: { bg: '#c44b4b', border: 'rgba(196, 75, 75, 0.6)', fg: '#e07a5f', label: 'OVER' },
+          under: { bg: '#6b9e4e', border: 'rgba(107, 158, 78, 0.6)', fg: '#6b9e4e', label: 'UNDER' },
+          pickup: { bg: '#c090d0', border: 'rgba(192, 144, 208, 0.7)', fg: '#c090d0', label: 'PICK UP 2:1' },
+        };
         return (
-          <div key={b} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto 52px', gap: '6px', alignItems: 'center', padding: '3px 0' }}>
+          <div key={b} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto 44px', gap: '4px', alignItems: 'center', padding: '3px 0' }}>
             <span style={{ fontFamily: '"Special Elite", serif', fontSize: '13px' }}>{b}</span>
-            {['over', 'under'].map((side) => {
+            {['over', 'under', 'pickup'].map((side) => {
               const on = pick === side;
+              const st = sideStyle[side];
               return (
                 <button
                   key={side}
                   onClick={() => setPick(b, side)}
                   disabled={closed}
                   style={{
-                    padding: '5px 10px', fontSize: '10px', letterSpacing: '1px', borderRadius: '2px', fontWeight: on ? 700 : 400,
-                    background: on ? (side === 'over' ? '#c44b4b' : '#6b9e4e') : 'transparent',
-                    border: '1px solid ' + (side === 'over' ? 'rgba(196, 75, 75, 0.6)' : 'rgba(107, 158, 78, 0.6)'),
-                    color: on ? '#0a1f0f' : (side === 'over' ? '#e07a5f' : '#6b9e4e'),
+                    padding: '5px 7px', fontSize: '9px', letterSpacing: '0.5px', borderRadius: '2px', fontWeight: on ? 700 : 400,
+                    background: on ? st.bg : 'transparent',
+                    border: '1px solid ' + st.border,
+                    color: on ? '#0a1f0f' : st.fg,
                     opacity: closed && !on ? 0.35 : 1,
                   }}
-                >{side === 'over' ? 'OVER' : 'UNDER'}</button>
+                >{st.label}</button>
               );
             })}
-            <span style={{ textAlign: 'right', fontSize: '11px', fontWeight: 700, color: result === 'won' ? '#6b9e4e' : result === 'lost' ? '#c44b4b' : 'rgba(244,234,213,0.5)' }}>
-              {result === 'won' ? '+$' + cfg.value : result === 'lost' ? '-$' + cfg.value : result === 'push' ? 'push' : ''}
+            <span style={{ textAlign: 'right', fontSize: '11px', fontWeight: 700, color: r > 0 ? '#6b9e4e' : r < 0 ? '#c44b4b' : 'rgba(244,234,213,0.5)' }}>
+              {r == null ? '' : r > 0 ? '+$' + r : r < 0 ? '-$' + -r : 'push'}
             </span>
           </div>
         );
       })}
       <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '6px', textAlign: 'center', fontStyle: 'italic' }}>
-        {outcome ? outcomeLabel : 'Over = triple or worse · Under = bogey or better · gross score · locks when his score goes in'}
+        {outcome ? outcomeLabel : 'Over = triple or worse · Under = bogey or better · Pick up pays 2:1 (and counts as an over) · locks when his score goes in'}
       </div>
+      {!locked && (
+        <button
+          onClick={togglePickup}
+          style={{
+            width: '100%', marginTop: '8px', padding: '7px', borderRadius: '2px', fontSize: '10px', letterSpacing: '2px', fontWeight: 700,
+            background: pickedUp ? '#c090d0' : 'transparent',
+            border: '1px solid rgba(192, 144, 208, 0.7)',
+            color: pickedUp ? '#0a1f0f' : '#c090d0',
+          }}
+        >{pickedUp ? '🫳 ' + cfg.player.toUpperCase() + ' PICKED UP · TAP TO UNDO' : '🫳 ' + cfg.player.toUpperCase() + ' PICKED UP'}</button>
+      )}
     </div>
   );
 }
