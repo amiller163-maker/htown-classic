@@ -261,22 +261,22 @@ const streamsong = TRIPS.find((t) => t.id === 'streamsong_2027');
 streamsong.rounds = [
   ssRound('ss_bv_wed', 'bonevalley', 'Wednesday 2:38PM',
     [['Frosty', 'Marshall'], ['Carlos', 'Herby']],
-    T('Black', 'Black', 'Black/Silver', 'Silver/Gold'), T(0, 5, 4, 14)),
+    T('Black', 'Black/Silver', 'Black/Silver', 'Silver/Gold'), T(0, 5, 4, 14)),
   ssRound('ss_red_thu', 'red', 'Thursday 8:00AM',
     [['Frosty', 'Herby'], ['Carlos', 'Marshall']],
-    T('Black', 'Black', 'Black/Silver', 'Silver/Gold'), T(0, 5, 5, 15)),
+    T('Black', 'Black/Silver', 'Black/Silver', 'Silver/Gold'), T(0, 5, 5, 15)),
   ssRound('ss_black_thu', 'black', 'Thursday 2:13PM',
     [['Frosty', 'Herby'], ['Carlos', 'Marshall']],
-    T('Black', 'Black', 'Silver', 'Silver/Gold'), T(0, 5, 3, 16)),
+    T('Black', 'Silver', 'Silver', 'Silver/Gold'), T(0, 5, 3, 16)),
   ssRound('ss_bv_fri', 'bonevalley', 'Friday 8:08AM',
     [['Frosty', 'Carlos'], ['Herby', 'Marshall']],
-    T('Black', 'Black', 'Black/Silver', 'Silver/Gold'), T(0, 5, 4, 14)),
+    T('Black', 'Black/Silver', 'Black/Silver', 'Silver/Gold'), T(0, 5, 4, 14)),
   ssRound('ss_blue_fri', 'blue', 'Friday 1:45PM',
     [['Frosty', 'Carlos'], ['Herby', 'Marshall']],
-    T('Black', 'Black', 'Silver', 'Gold'), T(0, 5, 3, 16)),
+    T('Black', 'Silver', 'Silver', 'Gold'), T(0, 5, 3, 16)),
   ssRound('ss_red_sat', 'red', 'Saturday 7:50AM',
     [['Frosty', 'Marshall'], ['Carlos', 'Herby']],
-    T('Black', 'Black', 'Black/Silver', 'Silver/Gold'), T(0, 5, 5, 15)),
+    T('Black', 'Black/Silver', 'Black/Silver', 'Silver/Gold'), T(0, 5, 5, 15)),
 ];
 
 // ============= CABOT 2027 (upcoming) =============
