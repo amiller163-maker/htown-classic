@@ -63,7 +63,7 @@ const zeroMap = () => Object.fromEntries(PLAYERS.map((p) => [p, 0]));
 const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
 
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
-let EXTRAS = { ou: {}, swings: {}, locks: {}, patch: () => {} };
+let EXTRAS = { ou: {}, swings: {}, ghin: {}, locks: {}, patch: () => {} };
 
 // ============= MARSH OVER/UNDER =============
 // Every hole, the other players can take the over or under on the pledge making double bogey
@@ -270,6 +270,7 @@ export default function HerbtownClassic() {
   const [predictions, setPredictions] = useState({});
   const [pledge, setPledge] = useState({});
   const [ou, setOu] = useState({});
+  const [ghin, setGhin] = useState({});
   const [swings, setSwings] = useState({});
   const [view, setView] = useState('home');
 
@@ -280,7 +281,7 @@ export default function HerbtownClassic() {
     if (id === tripId) return;
     localStorage.setItem('herbtown-trip', id);
     setLoading(true);
-    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({});
+    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({});
     setRoundIdx(0);
     setView('home');
     setTripId(id);
@@ -298,6 +299,7 @@ export default function HerbtownClassic() {
       subscribe(dbPath('pledge'), (v) => setPledge(v || {})),
       subscribe(dbPath('ou'), (v) => setOu(v || {})),
       subscribe(dbPath('swings'), (v) => setSwings(v || {})),
+      subscribe(dbPath('ghin'), (v) => setGhin(v || {})),
     ];
     return () => unsubs.forEach((u) => u());
   }, [tripId]);
@@ -317,7 +319,7 @@ export default function HerbtownClassic() {
 
   // Write one value deep inside a collection (e.g. scores/<round>/<hole>/<player>) so two
   // phones entering scores at once never overwrite each other's holes.
-  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings };
+  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin };
   const patch = async (key, parts, value) => {
     const setIn = (obj, [head, ...rest]) => {
       const base = Array.isArray(obj) ? Object.assign({}, obj) : { ...(obj || {}) };
@@ -349,9 +351,10 @@ export default function HerbtownClassic() {
     await savePredictions({});
     await write(dbPath('ou'), null);
     await write(dbPath('swings'), null);
+    await write(dbPath('ghin'), null);
   };
 
-  EXTRAS = { ou, swings, locks, patch };
+  EXTRAS = { ou, swings, ghin, locks, patch };
 
   if (loading) {
     return (
@@ -590,6 +593,8 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
       })()}
 
       {/* Pledge watch */}
+      <GhinReminder scores={scores} setRoundIdx={setRoundIdx} setView={setView} />
+
       {trip.pledge && <PledgeTracker player={trip.pledge} pledge={pledge} savePledge={savePledge} />}
 
       {/* Trip Standings */}
@@ -1566,6 +1571,8 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
       </div>
 
       {TRIP.swingTimer && <SwingTimer round={round} currentHole={currentHole} />}
+
+      {ghinEnabled() && <GhinCard round={round} scores={scores} />}
 
       <RoundSummary
         round={round}
@@ -2585,6 +2592,142 @@ function SwingTimer({ round, currentHole }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// ============= POST TO GHIN =============
+// GHIN has no public API for posting, so this card lays everything out to type into the GHIN app.
+// Only for live trips (Big Cedar data lives at the db root, which is archived).
+const ghinEnabled = () => TRIP.status !== 'past';
+const holesIn = (round, scores, p) =>
+  Array.from({ length: round.holes || 18 }, (_, h) => parseInt(scores[round.id]?.[h]?.[p], 10)).filter((n) => !isNaN(n)).length;
+
+// GHIN tee to select, with a hint for combo tees
+function ghinTeeHint(round, tee) {
+  if (!tee || !tee.includes('/')) return null;
+  const fwd = round.comboForwardHoles?.[tee] ?? round.forwardTeeHoles;
+  if (fwd) return 'Pick the "' + tee + '" combo in GHIN';
+  const [back, front] = tee.split('/');
+  return 'No rated ' + tee + ' combo here: ask the shop, or post from the tee you played most (' + back + ' vs ' + front + ')';
+}
+
+// Players who finished a round of this trip but haven't ticked "posted"
+function ghinPending(scores) {
+  if (!ghinEnabled()) return [];
+  const out = [];
+  ROUNDS.forEach((round) => {
+    PLAYERS.forEach((p) => {
+      if (holesIn(round, scores, p) === (round.holes || 18) && !EXTRAS.ghin?.[round.id]?.[p]) out.push({ round, player: p });
+    });
+  });
+  return out;
+}
+
+function GhinCard({ round, scores }) {
+  const [open, setOpen] = useState(false);
+  const n = round.holes || 18;
+  const posted = EXTRAS.ghin?.[round.id] || {};
+  const ready = PLAYERS.filter((p) => holesIn(round, scores, p) === n);
+  if (ready.length === 0) return null;
+  const left = ready.filter((p) => !posted[p]).length;
+  const toggle = (p) => EXTRAS.patch('ghin', [round.id, p], posted[p] ? null : true);
+  const cell = { textAlign: 'center', padding: '3px 0', fontSize: '11px' };
+
+  return (
+    <div style={{ marginTop: '12px', border: '1px solid rgba(107, 158, 78, 0.55)', background: 'rgba(107, 158, 78, 0.06)', borderRadius: '2px' }}>
+      <button
+        onClick={() => setOpen(!open)}
+        style={{ width: '100%', padding: '10px', background: 'transparent', border: 'none', color: '#8fc06e', fontSize: '10px', letterSpacing: '2px', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}
+      >
+        <span>📲 POST TO GHIN</span>
+        <span style={{ fontWeight: 400, opacity: 0.8 }}>
+          {left === 0 ? 'all posted ✓' : left + ' to post'} {open ? '▲' : '▼'}
+        </span>
+      </button>
+      {open && (
+        <div style={{ padding: '0 12px 12px' }}>
+          <div style={{ fontSize: '10px', opacity: 0.7, marginBottom: '10px', lineHeight: 1.5 }}>
+            GHIN app → <b>Post Score</b> → <b>Hole-by-Hole</b> → course <b style={{ color: '#d4a574' }}>{round.name}</b>, 18 holes, played {round.day.split(' ')[0]}.
+            Type in your gross scores below; GHIN applies the net double bogey limit itself.
+          </div>
+          {ready.map((p) => {
+            const g = Array.from({ length: n }, (_, h) => parseInt(scores[round.id]?.[h]?.[p], 10));
+            const front = g.slice(0, 9).reduce((a, b) => a + b, 0);
+            const back = g.slice(9).reduce((a, b) => a + b, 0);
+            const tee = round.tees?.[p];
+            const hint = ghinTeeHint(round, tee);
+            return (
+              <div key={p} style={{ padding: '10px 0', borderTop: '1px dashed rgba(212, 165, 116, 0.2)', opacity: posted[p] ? 0.55 : 1 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <div>
+                    <span style={{ fontFamily: '"Special Elite", serif', fontSize: '15px' }}>{p}</span>
+                    {tee && <span style={{ marginLeft: '8px' }}><TeeBadge tee={tee} /></span>}
+                  </div>
+                  <div style={{ fontSize: '18px', fontWeight: 700, color: '#d4a574' }}>
+                    {front + back} <span style={{ fontSize: '10px', opacity: 0.6, fontWeight: 400 }}>({front}/{back})</span>
+                  </div>
+                </div>
+                {hint && <div style={{ fontSize: '9px', color: '#c090d0', marginBottom: '6px' }}>{hint}</div>}
+                {[0, 9].map((start) => (
+                  <div key={start} style={{ display: 'grid', gridTemplateColumns: '28px repeat(9, 1fr)', marginBottom: '2px' }}>
+                    <div style={{ ...cell, fontSize: '8px', opacity: 0.5 }}>{start === 0 ? 'OUT' : 'IN'}</div>
+                    {g.slice(start, start + 9).map((sc, i) => {
+                      const par = round.pars[start + i];
+                      return (
+                        <div key={i} style={{ ...cell, background: 'rgba(0,0,0,0.2)', margin: '0 1px', borderRadius: '2px' }}>
+                          <div style={{ fontSize: '7px', opacity: 0.45 }}>{start + i + 1}</div>
+                          <div style={{ fontWeight: 700, color: sc < par ? '#6b9e4e' : sc > par + 1 ? '#c44b4b' : '#f4ead5' }}>{sc}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+                <button
+                  onClick={() => toggle(p)}
+                  style={{
+                    width: '100%', marginTop: '6px', padding: '8px', borderRadius: '2px', fontSize: '10px', letterSpacing: '2px', fontWeight: 700,
+                    background: posted[p] ? '#6b9e4e' : 'transparent', border: '1px solid rgba(107, 158, 78, 0.7)',
+                    color: posted[p] ? '#0a1f0f' : '#8fc06e',
+                  }}
+                >{posted[p] ? '✓ POSTED · TAP TO UNDO' : 'I POSTED MINE'}</button>
+              </div>
+            );
+          })}
+          <a
+            href="https://www.ghin.com/login"
+            target="_blank"
+            rel="noreferrer"
+            style={{ display: 'block', textAlign: 'center', marginTop: '10px', padding: '12px', background: '#8fc06e', color: '#0a1f0f', borderRadius: '2px', fontSize: '11px', letterSpacing: '3px', fontWeight: 700, textDecoration: 'none' }}
+          >OPEN GHIN ↗</a>
+          <div style={{ fontSize: '9px', opacity: 0.5, textAlign: 'center', marginTop: '6px', fontStyle: 'italic' }}>
+            Post the same day. Or open the GHIN app on your phone.
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Home-screen nag until everyone has posted
+function GhinReminder({ scores, setRoundIdx, setView }) {
+  const pending = ghinPending(scores);
+  if (pending.length === 0) return null;
+  const byRound = {};
+  pending.forEach(({ round, player }) => { (byRound[round.id] = byRound[round.id] || { round, players: [] }).players.push(player); });
+  return (
+    <div style={{ marginBottom: '16px', padding: '10px 12px', border: '1px solid rgba(107, 158, 78, 0.6)', background: 'rgba(107, 158, 78, 0.08)', borderRadius: '2px' }}>
+      <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#8fc06e', fontWeight: 700, marginBottom: '6px' }}>📲 POST YOUR SCORES TO GHIN</div>
+      {Object.values(byRound).map(({ round, players }) => (
+        <button
+          key={round.id}
+          onClick={() => { setRoundIdx(ROUNDS.findIndex((r) => r.id === round.id)); setView('round'); }}
+          style={{ display: 'flex', justifyContent: 'space-between', width: '100%', padding: '4px 0', background: 'transparent', border: 'none', color: '#f4ead5', fontSize: '12px', textAlign: 'left' }}
+        >
+          <span>{round.name} <span style={{ opacity: 0.55, fontSize: '10px' }}>· {round.day}</span></span>
+          <span style={{ color: '#d4a574', fontSize: '11px' }}>{players.join(', ')} ›</span>
+        </button>
+      ))}
     </div>
   );
 }
