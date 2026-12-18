@@ -173,6 +173,7 @@ const BIG_CEDAR_ROUNDS = [
 export const TRIPS = [
   {
     id: 'bigcedar_2026',
+    status: 'past', // past | current | upcoming
     name: 'Big Cedar Lodge',
     annual: '3rd Annual',
     title: 'The 3rd Annual Herbtown Classic',
@@ -197,6 +198,7 @@ export const TRIPS = [
   },
   {
     id: 'streamsong_2027',
+    status: 'current',
     name: 'Streamsong',
     annual: 'Bonus Trip',
     title: 'Herbtown Bonus Trip · Streamsong',
@@ -205,6 +207,8 @@ export const TRIPS = [
     dbPrefix: 'trips/streamsong_2027',
     players: ['Frosty', 'Herby', 'Carlos', 'Marshall'],
     pledge: 'Marshall',
+    // What the standings / ledger call people (data keeps the real name)
+    leaderboardNames: { Marshall: 'Limp Dick' },
     // Every hole: everyone else can take the over/under on Marshall's gross double bogey
     marshOU: { player: 'Marshall', overPar: 2, value: 5 },
     // Shot clock for Marshall's pre-swing routine
@@ -265,5 +269,34 @@ streamsong.rounds = [
     [['Frosty', 'Marshall'], ['Carlos', 'Herby']],
     T('Black', 'Black', 'Black/Silver', 'Silver/Gold'), T(0, 5, 5, 15)),
 ];
+
+// ============= CABOT 2027 (upcoming) =============
+// Tee times are tentative, from the "2027 Cabot Cape Breton" tab of Brad's sheet.
+TRIPS.push({
+  id: 'cabot_2027',
+  status: 'upcoming',
+  name: 'Cabot Cape Breton',
+  annual: '4th Annual',
+  title: 'The 4th Annual Herbtown Classic · Cabot Cape Breton',
+  dates: 'June 3–6, 2027',
+  location: 'Inverness, Nova Scotia',
+  logo: '/herbtown_2027_logo.png',
+  dbPrefix: 'trips/cabot_2027',
+  players: ['Frosty', 'Herby', 'Carlos'],
+  rules: {},
+  rounds: [],
+  schedule: [
+    { day: 'Wed June 2', items: ['Arrive · Airbnb still needs booking', 'Optional: Links at Penn Hills (20 min from airport)'] },
+    { day: 'Thu June 3', items: ['8:24 AM · Cabot Links', '2:12 PM · Cabot Cliffs'] },
+    { day: 'Fri June 4', items: ['7:20 AM · Cabot Links', '1:24 PM · Cabot Cliffs', '6:48 PM · The Nest'] },
+    { day: 'Sat June 5', items: ['7:00 AM · Cabot Cliffs', '12:48 PM · Cabot Links', '6:36 PM · Cliffs front 9?'] },
+    { day: 'Sun June 6', items: ['Cliffs time on the sheet is marked "need to cancel"'] },
+  ],
+  notes: [
+    'Caddies about $150 per player per round · pull carts free',
+    'Food stops from the airport: Bistro 22 (burgers) or Frank & Gino\'s (Italian)',
+    'Roster: core three, plus Marshall if he survives the pledge',
+  ],
+});
 
 export const DEFAULT_TRIP_ID = 'streamsong_2027';

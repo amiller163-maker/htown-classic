@@ -59,6 +59,9 @@ activateTrip(TRIP);
 // { Frosty: 0, Herby: 0, ... } for the active trip's players
 const zeroMap = () => Object.fromEntries(PLAYERS.map((p) => [p, 0]));
 
+// Name shown on standings / ledger (e.g. Marshall → "Limp Dick")
+const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
+
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
 let EXTRAS = { ou: {}, swings: {}, locks: {}, patch: () => {} };
 
@@ -240,7 +243,7 @@ const styles = {
 export default function HerbtownClassic() {
   const [tripId, setTripId] = useState(() => {
     const saved = typeof localStorage !== 'undefined' && localStorage.getItem('herbtown-trip');
-    return TRIPS.some((t) => t.id === saved) ? saved : DEFAULT_TRIP_ID;
+    return TRIPS.some((t) => t.id === saved && t.status !== 'upcoming') ? saved : DEFAULT_TRIP_ID;
   });
   const trip = TRIPS.find((t) => t.id === tripId) || TRIPS[0];
   activateTrip(trip); // module-level PLAYERS / ROUNDS / RULES for every component below
@@ -420,6 +423,7 @@ export default function HerbtownClassic() {
         />
       )}
       {view === 'pastTrips' && <PastTripsView setView={setView} switchTrip={switchTrip} />}
+      {view === 'futureTrips' && <FutureTripsView setView={setView} />}
     </div>
   );
 }
@@ -443,31 +447,25 @@ function HerbtownLogo() {
 }
 
 // ============= HOME VIEW =============
-// Trip picker pills across the top of the home screen
-function TripSwitcher({ switchTrip }) {
+// Shown at the top when browsing an archived trip
+function ArchiveBanner({ switchTrip }) {
+  if (TRIP.status !== 'past') return null;
+  const current = TRIPS.find((t) => t.status === 'current');
   return (
-    <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '14px' }}>
-      {TRIPS.map((t) => {
-        const active = t.id === TRIP.id;
-        return (
-          <button
-            key={t.id}
-            onClick={() => switchTrip(t.id)}
-            style={{
-              padding: '6px 12px',
-              background: active ? '#d4a574' : 'transparent',
-              border: `1px solid ${active ? '#d4a574' : 'rgba(212, 165, 116, 0.35)'}`,
-              color: active ? '#0a1f0f' : '#d4a574',
-              borderRadius: '999px',
-              fontSize: '10px',
-              letterSpacing: '1.5px',
-              fontWeight: active ? 700 : 500,
-            }}
-          >
-            {t.name.toUpperCase()} <span style={{ opacity: 0.65 }}>· {t.annual.toUpperCase()}</span>
-          </button>
-        );
-      })}
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
+      padding: '8px 12px', marginBottom: '14px',
+      background: 'rgba(192, 144, 208, 0.1)', border: '1px solid rgba(192, 144, 208, 0.45)', borderRadius: '2px',
+    }}>
+      <span style={{ fontSize: '9px', letterSpacing: '2px', color: '#c090d0', fontWeight: 700 }}>⟢ PAST TRIP ARCHIVE</span>
+      {current && (
+        <button
+          onClick={() => switchTrip(current.id)}
+          style={{ padding: '5px 10px', background: '#d4a574', border: 'none', color: '#0a1f0f', borderRadius: '2px', fontSize: '9px', letterSpacing: '1.5px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}
+        >
+          <ChevronLeft size={11} /> BACK TO {current.name.toUpperCase()}
+        </button>
+      )}
     </div>
   );
 }
@@ -477,7 +475,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
 
   return (
     <div className="fade-in safe-top" style={{ paddingLeft: '18px', paddingRight: '18px', paddingBottom: '100px', maxWidth: '500px', margin: '0 auto' }}>
-      <TripSwitcher switchTrip={switchTrip} />
+      <ArchiveBanner switchTrip={switchTrip} />
       {/* Header - Logo */}
       <div style={{ textAlign: 'center', marginBottom: '20px', paddingTop: '8px' }}>
         <HerbtownLogo />
@@ -715,7 +713,27 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             fontWeight: 600,
           }}
         >
-          ⟢ PAST TRIPS
+          ⟢ PAST
+        </button>
+        <button
+          onClick={() => setView('futureTrips')}
+          style={{
+            flex: 1,
+            padding: '14px',
+            background: 'rgba(107, 158, 78, 0.12)',
+            border: '1px solid rgba(107, 158, 78, 0.55)',
+            borderRadius: '2px',
+            color: '#8fc06e',
+            fontSize: '11px',
+            letterSpacing: '3px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            fontWeight: 600,
+          }}
+        >
+          FUTURE ⟢
         </button>
         <button
           onClick={resetAll}
@@ -1028,7 +1046,7 @@ function TripStandings({ scores, snakes, ctp, sideBets, locks, predictions }) {
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               {leader && <Crown size={11} style={{ color: '#d4a574', flexShrink: 0 }} />}
-              <span style={{ fontFamily: '"Special Elite", serif', fontSize: '14px' }}>{p}</span>
+              <span style={{ fontFamily: '"Special Elite", serif', fontSize: '14px' }}>{lbName(p)}</span>
             </div>
             <div style={{ textAlign: 'center', fontSize: '11px', color: t.stroke >= 0 ? '#6b9e4e' : '#c44b4b' }}>
               {t.stroke >= 0 ? '+' : ''}{t.stroke}
@@ -3458,7 +3476,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
               fontSize: '12px',
               alignItems: 'center',
             }}>
-              <span style={{ fontFamily: '"Special Elite", serif', fontSize: '13px' }}>{p}</span>
+              <span style={{ fontFamily: '"Special Elite", serif', fontSize: '13px' }}>{lbName(p)}</span>
               <span style={{ textAlign: 'center', color: stroke >= 0 ? '#6b9e4e' : '#c44b4b', fontSize: '11px' }}>
                 {stroke >= 0 ? '+' : ''}{stroke}
               </span>
@@ -4260,7 +4278,7 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
               <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '26px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 {leader && <Crown size={18} style={{ color: '#d4a574' }} />}
                 <PlayerAvatar player={p} size={36} />
-                {p}
+                {lbName(p)}
               </div>
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontSize: '9px', opacity: 0.5, letterSpacing: '2px' }}>TOTAL</div>
@@ -4753,6 +4771,75 @@ function YearCrestPlaceholder({ year, size = 100 }) {
 }
 
 // ============= PAST TRIPS VIEW =============
+// ============= FUTURE TRIPS =============
+function FutureTripsView({ setView }) {
+  const upcoming = TRIPS.filter((t) => t.status === 'upcoming');
+  return (
+    <div className="fade-in safe-top" style={{ paddingLeft: '18px', paddingRight: '18px', paddingBottom: '100px', maxWidth: '500px', margin: '0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+        <button
+          onClick={() => setView('home')}
+          style={{ padding: '8px 14px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.4)', borderRadius: '2px', color: '#d4a574', fontSize: '10px', letterSpacing: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}
+        >
+          <ChevronLeft size={12} /> HOME
+        </button>
+        <div style={{ flex: 1, textAlign: 'center' }}>
+          <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#8fc06e', fontWeight: 700 }}>⟢ FUTURE TRIPS ⟢</div>
+          <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '24px', color: '#f4ead5', lineHeight: 1, marginTop: '2px' }}>
+            On the Horizon
+          </div>
+        </div>
+        <div style={{ width: '60px' }} />
+      </div>
+
+      {upcoming.length === 0 && (
+        <div style={{ textAlign: 'center', opacity: 0.6, fontStyle: 'italic', fontSize: '12px' }}>Nothing booked yet. Get on it, Brad.</div>
+      )}
+
+      {upcoming.map((t) => (
+        <div key={t.id} style={{ marginBottom: '18px', padding: '16px 14px', background: 'rgba(244, 234, 213, 0.04)', border: '1px solid rgba(107, 158, 78, 0.5)', borderRadius: '2px' }}>
+          {t.logo && (
+            <img src={t.logo} alt={t.title} style={{ width: '100%', maxWidth: '280px', display: 'block', margin: '0 auto 10px', filter: 'drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5))' }} />
+          )}
+          <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+            <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '26px' }}>{t.name}</div>
+            <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginTop: '2px' }}>
+              {t.annual.toUpperCase()} · {t.dates.toUpperCase()}
+            </div>
+            {t.location && <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '2px' }}>{t.location}</div>}
+          </div>
+
+          {t.schedule && (
+            <div style={{ marginBottom: '12px' }}>
+              <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#8fc06e', marginBottom: '6px', fontWeight: 700 }}>TENTATIVE SCHEDULE</div>
+              {t.schedule.map((d) => (
+                <div key={d.day} style={{ display: 'grid', gridTemplateColumns: '82px 1fr', gap: '8px', padding: '6px 0', borderTop: '1px dashed rgba(212, 165, 116, 0.15)' }}>
+                  <div style={{ fontSize: '10px', letterSpacing: '1px', color: '#d4a574', fontWeight: 600 }}>{d.day.toUpperCase()}</div>
+                  <div style={{ fontSize: '12px', lineHeight: 1.5 }}>
+                    {d.items.map((it) => <div key={it}>{it}</div>)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {t.notes && (
+            <div>
+              <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#8fc06e', marginBottom: '6px', fontWeight: 700 }}>NOTES</div>
+              {t.notes.map((n) => (
+                <div key={n} style={{ fontSize: '11px', opacity: 0.8, lineHeight: 1.5 }}>· {n}</div>
+              ))}
+            </div>
+          )}
+          <div style={{ fontSize: '9px', opacity: 0.5, marginTop: '12px', textAlign: 'center', fontStyle: 'italic' }}>
+            Live scorecard opens once tee times are locked in
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function PastTripsView({ setView, switchTrip }) {
   const [expandedId, setExpandedId] = useState(null);
 
@@ -4789,9 +4876,9 @@ function PastTripsView({ setView, switchTrip }) {
       {/* Full scorecards for trips tracked in the app */}
       <div style={{ marginBottom: '18px' }}>
         <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#d4a574', marginBottom: '8px', textAlign: 'center' }}>
-          FULL SCORECARDS IN THE APP
+          FULL SCORECARDS · TAP TO OPEN
         </div>
-        {TRIPS.map((t) => (
+        {TRIPS.filter((t) => t.status === 'past').map((t) => (
           <button
             key={t.id}
             onClick={() => switchTrip(t.id)}
