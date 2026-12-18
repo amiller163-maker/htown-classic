@@ -244,9 +244,9 @@ const generateTeams = (roundId) => {
 const styles = {
   wrapper: {
     minHeight: '100vh',
-    background: 'linear-gradient(180deg, #0a1f0f 0%, #0d2818 50%, #0a1f0f 100%)',
+    background: 'radial-gradient(120% 60% at 50% 0%, #143a24 0%, #0b2214 45%, #08180e 100%)',
     color: '#f4ead5',
-    fontFamily: '"Courier New", Courier, monospace',
+    fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif', fontVariantNumeric: 'tabular-nums',
   },
 };
 
@@ -361,7 +361,7 @@ export default function HerbtownClassic() {
       <div style={styles.wrapper}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', flexDirection: 'column', gap: '16px' }}>
           <Flag size={48} style={{ color: '#d4a574' }} />
-          <div style={{ fontSize: '12px', letterSpacing: '3px', opacity: 0.7 }}>LOADING THE CLASSIC...</div>
+          <div style={{ fontSize: '12px', letterSpacing: '1.2px', opacity: 0.7 }}>LOADING THE CLASSIC...</div>
         </div>
       </div>
     );
@@ -372,10 +372,14 @@ export default function HerbtownClassic() {
   return (
     <div style={styles.wrapper}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Unifraktur+Maguntia&family=Special+Elite&family=DM+Mono:wght@300;400;500&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap');
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body { margin: 0; }
-        button { font-family: inherit; cursor: pointer; }
+        body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+        button { font-family: inherit; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease; }
+        button:active:not(:disabled) { transform: scale(0.97); }
+        input, textarea, select { font-family: inherit; border-radius: 10px; }
+        .tnum, body { font-variant-numeric: tabular-nums; }
         input[type="number"] { -moz-appearance: textfield; }
         input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         .fade-in { animation: fadeIn 0.4s ease; }
@@ -469,13 +473,13 @@ function ArchiveBanner({ switchTrip }) {
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
       padding: '8px 12px', marginBottom: '14px',
-      background: 'rgba(192, 144, 208, 0.1)', border: '1px solid rgba(192, 144, 208, 0.45)', borderRadius: '2px',
+      background: 'rgba(192, 144, 208, 0.1)', border: '1px solid rgba(192, 144, 208, 0.45)', borderRadius: '14px',
     }}>
-      <span style={{ fontSize: '9px', letterSpacing: '2px', color: '#c090d0', fontWeight: 700 }}>⟢ PAST TRIP ARCHIVE</span>
+      <span style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#c090d0', fontWeight: 700 }}>PAST TRIP ARCHIVE</span>
       {current && (
         <button
           onClick={() => switchTrip(current.id)}
-          style={{ padding: '5px 10px', background: '#d4a574', border: 'none', color: '#0a1f0f', borderRadius: '2px', fontSize: '9px', letterSpacing: '1.5px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}
+          style={{ padding: '5px 10px', background: '#d4a574', border: 'none', color: '#0a1f0f', borderRadius: '14px', fontSize: '9px', letterSpacing: '0.6px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}
         >
           <ChevronLeft size={11} /> BACK TO {current.name.toUpperCase()}
         </button>
@@ -495,8 +499,8 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
         <HerbtownLogo />
         {trip.id !== 'bigcedar_2026' && (
           <div style={{ marginTop: '6px' }}>
-            <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '26px', color: '#f4ead5' }}>{trip.name}</div>
-            <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574' }}>
+            <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '26px', color: '#f4ead5' }}>{trip.name}</div>
+            <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574' }}>
               {trip.annual.toUpperCase()} · {trip.dates.toUpperCase()}
             </div>
           </div>
@@ -523,17 +527,17 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
           padding: '20px 16px',
           background: 'linear-gradient(180deg, rgba(212, 165, 116, 0.18) 0%, rgba(192, 144, 208, 0.10) 100%)',
           border: '2px solid #d4a574',
-          borderRadius: '4px',
+          borderRadius: '10px',
           textAlign: 'center',
           boxShadow: '0 4px 16px rgba(0, 0, 0, 0.3)',
         }}>
-          <div style={{ fontSize: '10px', letterSpacing: '4px', color: '#d4a574', marginBottom: '8px', fontWeight: 700 }}>
-            ⟢ THAT'S A WRAP ⟢
+          <div style={{ fontSize: '10px', letterSpacing: '1.5px', color: '#d4a574', marginBottom: '8px', fontWeight: 700 }}>
+            THAT'S A WRAP
           </div>
-          <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '34px', color: '#f4ead5', lineHeight: 1.1, marginBottom: '6px' }}>
+          <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '34px', color: '#f4ead5', lineHeight: 1.1, marginBottom: '6px' }}>
             Until Next Year
           </div>
-          <div style={{ fontFamily: '"Special Elite", serif', fontSize: '14px', color: '#f4ead5', marginBottom: '16px', fontStyle: 'italic', opacity: 0.9 }}>
+          <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '14px', color: '#f4ead5', marginBottom: '16px', fontStyle: 'italic', opacity: 0.9 }}>
             {trip.wrap?.signoff || 'See you next time, gents.'}
           </div>
           <div style={{ fontSize: '10px', opacity: 0.7, lineHeight: 1.5, marginBottom: '14px' }}>
@@ -546,10 +550,10 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             marginTop: '8px',
             padding: '14px 10px',
             background: 'rgba(0, 0, 0, 0.25)',
-            border: '1px dashed rgba(212, 165, 116, 0.4)',
-            borderRadius: '3px',
+            border: '1px solid rgba(212, 165, 116, 0.4)',
+            borderRadius: '8px',
           }}>
-            <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#c090d0', marginBottom: '8px', fontWeight: 700 }}>
+            <div style={{ fontSize: '9px', letterSpacing: '1.2px', color: '#c090d0', marginBottom: '8px', fontWeight: 700 }}>
               ⚡ COMING NEXT YEAR ⚡
             </div>
             <img
@@ -568,7 +572,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             </div>
           </div>}
 
-          <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '14px', letterSpacing: '1px' }}>
+          <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '14px', letterSpacing: '0.4px' }}>
             All rounds remain viewable below ↓
           </div>
         </div>
@@ -623,7 +627,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
                 padding: isLocked ? '12px 14px' : '14px 16px',
                 background: isLocked ? 'rgba(244, 234, 213, 0.03)' : (progress === r.holes ? 'rgba(107, 158, 78, 0.12)' : 'rgba(244, 234, 213, 0.05)'),
                 border: `1px solid ${isLocked ? 'rgba(212, 165, 116, 0.25)' : (progress === r.holes ? '#6b9e4e' : 'rgba(212, 165, 116, 0.3)')}`,
-                borderRadius: '2px',
+                borderRadius: '14px',
                 color: '#f4ead5',
                 textAlign: 'left',
                 display: 'flex',
@@ -633,10 +637,10 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
               }}
             >
               <div>
-                <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#d4a574', opacity: 0.85 }}>
+                <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#d4a574', opacity: 0.85 }}>
                   {r.day}
                 </div>
-                <div style={{ fontFamily: '"Special Elite", serif', fontSize: isLocked ? '15px' : '17px', marginTop: '2px' }}>
+                <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: isLocked ? '15px' : '17px', marginTop: '2px' }}>
                   {r.name}
                 </div>
                 {!isLocked && (
@@ -666,7 +670,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
           <>
             {upcoming.length > 0 && (
               <div style={{ marginBottom: '20px' }}>
-                <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <div style={{ height: '1px', flex: 1, background: 'linear-gradient(90deg, transparent, #d4a574)' }}></div>
                   THE ROUNDS
                   <div style={{ height: '1px', flex: 1, background: 'linear-gradient(90deg, #d4a574, transparent)' }}></div>
@@ -677,7 +681,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
 
             {past.length > 0 && (
               <div style={{ marginBottom: '20px' }}>
-                <div style={{ fontSize: '10px', letterSpacing: '3px', color: 'rgba(212, 165, 116, 0.6)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: 'rgba(212, 165, 116, 0.6)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <div style={{ height: '1px', flex: 1, background: 'linear-gradient(90deg, transparent, rgba(212, 165, 116, 0.4))' }}></div>
                   PAST ROUNDS
                   <div style={{ height: '1px', flex: 1, background: 'linear-gradient(90deg, rgba(212, 165, 116, 0.4), transparent)' }}></div>
@@ -698,10 +702,10 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             padding: '14px',
             background: 'rgba(212, 165, 116, 0.15)',
             border: '1px solid #d4a574',
-            borderRadius: '2px',
+            borderRadius: '14px',
             color: '#d4a574',
             fontSize: '11px',
-            letterSpacing: '3px',
+            letterSpacing: '1.2px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -718,10 +722,10 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             padding: '14px',
             background: 'rgba(192, 144, 208, 0.12)',
             border: '1px solid rgba(192, 144, 208, 0.5)',
-            borderRadius: '2px',
+            borderRadius: '14px',
             color: '#c090d0',
             fontSize: '11px',
-            letterSpacing: '3px',
+            letterSpacing: '1.2px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -729,7 +733,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             fontWeight: 600,
           }}
         >
-          ⟢ PAST
+          PAST
         </button>
         <button
           onClick={() => setView('futureTrips')}
@@ -738,10 +742,10 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             padding: '14px',
             background: 'rgba(107, 158, 78, 0.12)',
             border: '1px solid rgba(107, 158, 78, 0.55)',
-            borderRadius: '2px',
+            borderRadius: '14px',
             color: '#8fc06e',
             fontSize: '11px',
-            letterSpacing: '3px',
+            letterSpacing: '1.2px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -749,7 +753,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             fontWeight: 600,
           }}
         >
-          FUTURE ⟢
+          FUTURE
         </button>
         <button
           onClick={resetAll}
@@ -758,7 +762,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             padding: '14px 16px',
             background: 'transparent',
             border: '1px solid rgba(244, 234, 213, 0.15)',
-            borderRadius: '2px',
+            borderRadius: '14px',
             color: 'rgba(244, 234, 213, 0.35)',
           }}
         >
@@ -809,18 +813,18 @@ function PledgeTracker({ player, pledge, savePledge }) {
       padding: '14px',
       background: 'rgba(192, 144, 208, 0.07)',
       border: `1px solid ${verdictStyle.color}`,
-      borderRadius: '2px',
+      borderRadius: '14px',
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <PlayerAvatar player={player} size={30} showBorder />
           <div>
-            <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#c090d0', fontWeight: 700 }}>PLEDGE WATCH</div>
-            <div style={{ fontFamily: '"Special Elite", serif', fontSize: '16px' }}>{player}</div>
+            <div style={{ fontSize: '9px', letterSpacing: '1.2px', color: '#c090d0', fontWeight: 700 }}>PLEDGE WATCH</div>
+            <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '16px' }}>{player}</div>
           </div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '10px', letterSpacing: '2px', color: verdictStyle.color, fontWeight: 700 }}>{verdictStyle.label}</div>
+          <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: verdictStyle.color, fontWeight: 700 }}>{verdictStyle.label}</div>
           <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '2px' }}>{done} done · {failed} failed · {tasks.length - done - failed} open</div>
         </div>
       </div>
@@ -831,7 +835,7 @@ function PledgeTracker({ player, pledge, savePledge }) {
         </div>
       )}
       {tasks.map(([id, t]) => (
-        <div key={id} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 0', borderTop: '1px dashed rgba(192, 144, 208, 0.2)' }}>
+        <div key={id} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 0', borderTop: '1px solid rgba(192, 144, 208, 0.2)' }}>
           <div style={{
             flex: 1, fontSize: '12px',
             textDecoration: t.status === 'failed' ? 'line-through' : 'none',
@@ -844,7 +848,7 @@ function PledgeTracker({ player, pledge, savePledge }) {
               key={st}
               onClick={() => setTask(id, { ...t, status: t.status === st ? 'pending' : st })}
               style={{
-                width: '28px', height: '24px', fontSize: '11px', borderRadius: '2px',
+                width: '28px', height: '24px', fontSize: '11px', borderRadius: '14px',
                 background: t.status === st ? (st === 'done' ? '#6b9e4e' : '#c44b4b') : 'transparent',
                 border: `1px solid ${st === 'done' ? 'rgba(107, 158, 78, 0.6)' : 'rgba(196, 75, 75, 0.6)'}`,
                 color: t.status === st ? '#0a1f0f' : (st === 'done' ? '#6b9e4e' : '#c44b4b'),
@@ -865,28 +869,28 @@ function PledgeTracker({ player, pledge, savePledge }) {
           onKeyDown={(e) => e.key === 'Enter' && addTask()}
           placeholder="Add a pledge task…"
           style={{
-            flex: 1, padding: '8px', fontSize: '12px', borderRadius: '2px',
+            flex: 1, padding: '8px', fontSize: '12px', borderRadius: '14px',
             background: '#0a1f0f', border: '1px solid rgba(192, 144, 208, 0.4)', color: '#f4ead5',
           }}
         />
         <button
           onClick={addTask}
-          style={{ padding: '8px 12px', background: 'rgba(192, 144, 208, 0.2)', border: '1px solid #c090d0', color: '#c090d0', borderRadius: '2px', fontSize: '10px', letterSpacing: '1px', fontWeight: 700 }}
+          style={{ padding: '8px 12px', background: 'rgba(192, 144, 208, 0.2)', border: '1px solid #c090d0', color: '#c090d0', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.4px', fontWeight: 700 }}
         >ADD</button>
       </div>
 
       <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
         {verdict === 'pending' ? (
           <>
-            <button onClick={() => rule('passed')} style={{ flex: 1, padding: '8px', background: 'transparent', border: '1px solid #6b9e4e', color: '#6b9e4e', borderRadius: '2px', fontSize: '10px', letterSpacing: '1.5px', fontWeight: 700 }}>
+            <button onClick={() => rule('passed')} style={{ flex: 1, padding: '8px', background: 'transparent', border: '1px solid #6b9e4e', color: '#6b9e4e', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.6px', fontWeight: 700 }}>
               PASS HIM
             </button>
-            <button onClick={() => rule('failed')} style={{ flex: 1, padding: '8px', background: 'transparent', border: '1px solid #c44b4b', color: '#c44b4b', borderRadius: '2px', fontSize: '10px', letterSpacing: '1.5px', fontWeight: 700 }}>
+            <button onClick={() => rule('failed')} style={{ flex: 1, padding: '8px', background: 'transparent', border: '1px solid #c44b4b', color: '#c44b4b', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.6px', fontWeight: 700 }}>
               BLACKBALL
             </button>
           </>
         ) : (
-          <button onClick={() => rule('pending')} style={{ flex: 1, padding: '6px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: 'rgba(212, 165, 116, 0.7)', borderRadius: '2px', fontSize: '9px', letterSpacing: '1.5px' }}>
+          <button onClick={() => rule('pending')} style={{ flex: 1, padding: '6px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: 'rgba(212, 165, 116, 0.7)', borderRadius: '14px', fontSize: '9px', letterSpacing: '0.6px' }}>
             REOPEN PLEDGE
           </button>
         )}
@@ -975,7 +979,7 @@ function LiveTracker({ scores, setRoundIdx, setView }) {
         padding: '14px',
         background: 'rgba(107, 158, 78, 0.08)',
         border: '1px solid #6b9e4e',
-        borderRadius: '2px',
+        borderRadius: '14px',
         cursor: 'pointer',
       }}
     >
@@ -983,13 +987,13 @@ function LiveTracker({ scores, setRoundIdx, setView }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span className="pulse-dot" style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#6b9e4e', display: 'inline-block' }}></span>
           <div>
-            <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#6b9e4e', fontWeight: 700 }}>LIVE NOW</div>
-            <div style={{ fontFamily: '"Special Elite", serif', fontSize: '15px', color: '#f4ead5' }}>{activeRound.name}</div>
+            <div style={{ fontSize: '9px', letterSpacing: '1.2px', color: '#6b9e4e', fontWeight: 700 }}>LIVE NOW</div>
+            <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px', color: '#f4ead5' }}>{activeRound.name}</div>
           </div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '9px', letterSpacing: '2px', opacity: 0.6 }}>HOLE</div>
-          <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '26px', color: '#d4a574', lineHeight: 1 }}>
+          <div style={{ fontSize: '9px', letterSpacing: '0.8px', opacity: 0.6 }}>HOLE</div>
+          <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '26px', color: '#d4a574', lineHeight: 1 }}>
             {currentHole + 1}
           </div>
         </div>
@@ -1004,8 +1008,8 @@ function LiveTracker({ scores, setRoundIdx, setView }) {
           const toParLabel = holesCompleted[p] === 0 ? '—' : (toPar === 0 ? 'E' : (toPar > 0 ? `+${toPar}` : `${toPar}`));
           const toParColor = toPar < 0 ? '#6b9e4e' : (toPar > 0 ? '#c44b4b' : '#d4a574');
           return (
-            <div key={p} style={{ padding: '6px', background: 'rgba(0,0,0,0.25)', borderRadius: '2px', textAlign: 'center' }}>
-              <div style={{ fontFamily: '"Special Elite", serif', fontSize: '11px', color: '#d4a574', marginBottom: '2px' }}>{p}</div>
+            <div key={p} style={{ padding: '6px', background: 'rgba(0,0,0,0.25)', borderRadius: '14px', textAlign: 'center' }}>
+              <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '11px', color: '#d4a574', marginBottom: '2px' }}>{p}</div>
               <div style={{ fontSize: '18px', fontWeight: 700, color: toParColor, lineHeight: 1 }}>{toParLabel}</div>
               <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '2px' }}>
                 {holesCompleted[p] === 0 ? 'not yet' : `thru ${holesCompleted[p]}`}
@@ -1015,7 +1019,7 @@ function LiveTracker({ scores, setRoundIdx, setView }) {
         })}
       </div>
 
-      <div style={{ marginTop: '8px', fontSize: '9px', opacity: 0.55, textAlign: 'center', letterSpacing: '1px' }}>
+      <div style={{ marginTop: '8px', fontSize: '9px', opacity: 0.55, textAlign: 'center', letterSpacing: '0.4px' }}>
         TAP TO VIEW ROUND
       </div>
     </div>
@@ -1033,13 +1037,13 @@ function TripStandings({ scores, snakes, ctp, sideBets, locks, predictions }) {
       border: '1px solid rgba(212, 165, 116, 0.3)',
       padding: '16px 14px',
       marginBottom: '20px',
-      borderRadius: '2px',
+      borderRadius: '14px',
     }}>
-      <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginBottom: '12px', textAlign: 'center' }}>
-        ⟢ THE STANDINGS ⟢
+      <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '12px', textAlign: 'center' }}>
+        THE STANDINGS
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '0.9fr 0.5fr 0.5fr 0.4fr 0.4fr 0.45fr 0.7fr', gap: '4px', fontSize: '9px', opacity: 0.55, letterSpacing: '1px', marginBottom: '6px', padding: '0 2px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '0.9fr 0.5fr 0.5fr 0.4fr 0.4fr 0.45fr 0.7fr', gap: '4px', fontSize: '9px', opacity: 0.55, letterSpacing: '0.4px', marginBottom: '6px', padding: '0 2px' }}>
         <div>PLAYER</div>
         <div style={{ textAlign: 'center' }}>{RULES.strokeFormat === 'nassau' ? 'NASSAU' : 'STROKE'}</div>
         <div style={{ textAlign: 'center' }}>MATCH</div>
@@ -1057,12 +1061,12 @@ function TripStandings({ scores, snakes, ctp, sideBets, locks, predictions }) {
             gridTemplateColumns: '0.9fr 0.5fr 0.5fr 0.4fr 0.4fr 0.45fr 0.7fr',
             gap: '4px',
             padding: '9px 2px',
-            borderBottom: idx < PLAYERS.length - 1 ? '1px dashed rgba(212, 165, 116, 0.15)' : 'none',
+            borderBottom: idx < PLAYERS.length - 1 ? '1px solid rgba(212, 165, 116, 0.15)' : 'none',
             alignItems: 'center',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               {leader && <Crown size={11} style={{ color: '#d4a574', flexShrink: 0 }} />}
-              <span style={{ fontFamily: '"Special Elite", serif', fontSize: '14px' }}>{lbName(p)}</span>
+              <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '14px' }}>{lbName(p)}</span>
             </div>
             <div style={{ textAlign: 'center', fontSize: '11px', color: t.stroke >= 0 ? '#6b9e4e' : '#c44b4b' }}>
               {t.stroke >= 0 ? '+' : ''}{t.stroke}
@@ -1336,12 +1340,12 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
             background: 'transparent',
             border: '1px solid rgba(212, 165, 116, 0.3)',
             color: '#d4a574',
-            borderRadius: '2px',
+            borderRadius: '14px',
             display: 'flex',
             alignItems: 'center',
             gap: '4px',
             fontSize: '10px',
-            letterSpacing: '2px',
+            letterSpacing: '0.8px',
           }}
         >
           <ChevronLeft size={13} /> BACK
@@ -1354,7 +1358,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
         >
           <ChevronLeft size={16} />
         </button>
-        <span style={{ fontSize: '10px', letterSpacing: '2px', opacity: 0.6 }}>{roundIdx + 1}/{ROUNDS.length}</span>
+        <span style={{ fontSize: '10px', letterSpacing: '0.8px', opacity: 0.6 }}>{roundIdx + 1}/{ROUNDS.length}</span>
         <button
           onClick={() => roundIdx < ROUNDS.length - 1 && setRoundIdx(roundIdx + 1)}
           disabled={roundIdx === ROUNDS.length - 1}
@@ -1366,24 +1370,24 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
 
       {/* Title */}
       <div style={{ marginBottom: '16px', textAlign: 'center' }}>
-        <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#d4a574', marginBottom: '2px' }}>{round.day.toUpperCase()}</div>
-        <h2 style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '28px', margin: 0, color: '#f4ead5' }}>
+        <div style={{ fontSize: '9px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '2px' }}>{round.day.toUpperCase()}</div>
+        <h2 style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '28px', margin: 0, color: '#f4ead5' }}>
           {round.name}
         </h2>
         {round.type === 'standard' && RULES.matchFormat === '2v2' && round.teams && (
-          <div style={{ fontSize: '11px', marginTop: '6px', letterSpacing: '1px' }}>
+          <div style={{ fontSize: '11px', marginTop: '6px', letterSpacing: '0.4px' }}>
             <span style={{ color: '#d4a574' }}>{round.teams[0].join(' + ')}</span>
             <span style={{ opacity: 0.5 }}> vs </span>
             <span style={{ color: '#d4a574' }}>{round.teams[1].join(' + ')}</span>
           </div>
         )}
         {round.type === 'standard' && RULES.matchFormat === '2v1' && teams && (
-          <div style={{ fontSize: '10px', marginTop: '6px', opacity: 0.55, letterSpacing: '1px' }}>
+          <div style={{ fontSize: '10px', marginTop: '6px', opacity: 0.55, letterSpacing: '0.4px' }}>
             Solo rotation: {teams[0]} → {teams[1]} → {teams[2]}
           </div>
         )}
         {round.type === 'cliffhangers' && (
-          <div style={{ fontSize: '10px', marginTop: '6px', opacity: 0.55, letterSpacing: '1px' }}>
+          <div style={{ fontSize: '10px', marginTop: '6px', opacity: 0.55, letterSpacing: '0.4px' }}>
             No handicaps · CTP per hole · Snakes · Overall strokes
           </div>
         )}
@@ -1396,7 +1400,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
           marginBottom: '10px',
           background: 'rgba(212, 165, 116, 0.15)',
           border: '2px solid #d4a574',
-          borderRadius: '2px',
+          borderRadius: '14px',
           textAlign: 'center',
           display: 'flex',
           alignItems: 'center',
@@ -1405,8 +1409,8 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
         }}>
           <Lock size={18} style={{ color: '#d4a574' }} />
           <div>
-            <div style={{ fontSize: '11px', letterSpacing: '3px', color: '#d4a574', fontWeight: 700 }}>ROUND LOCKED</div>
-            <div style={{ fontSize: '9px', opacity: 0.7, letterSpacing: '1px', marginTop: '2px' }}>No more edits allowed</div>
+            <div style={{ fontSize: '11px', letterSpacing: '1.2px', color: '#d4a574', fontWeight: 700 }}>ROUND LOCKED</div>
+            <div style={{ fontSize: '9px', opacity: 0.7, letterSpacing: '0.4px', marginTop: '2px' }}>No more edits allowed</div>
           </div>
         </div>
       )}
@@ -1421,9 +1425,9 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
           background: 'rgba(212, 165, 116, 0.12)',
           border: '1px solid rgba(212, 165, 116, 0.5)',
           color: '#d4a574',
-          borderRadius: '2px',
+          borderRadius: '14px',
           fontSize: '10px',
-          letterSpacing: '2px',
+          letterSpacing: '0.8px',
           fontWeight: 600,
           display: 'flex',
           alignItems: 'center',
@@ -1502,10 +1506,10 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
             flex: 1, padding: '14px',
             background: 'transparent',
             border: '1px solid rgba(212, 165, 116, 0.3)',
-            color: '#d4a574', borderRadius: '2px',
+            color: '#d4a574', borderRadius: '14px',
             opacity: currentHole === 0 ? 0.3 : 1,
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-            fontSize: '11px', letterSpacing: '2px',
+            fontSize: '11px', letterSpacing: '0.8px',
           }}
         >
           <ChevronLeft size={14} /> PREV
@@ -1522,9 +1526,9 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
                   flex: 1, padding: '14px',
                   background: '#c090d0',
                   border: '2px solid #c090d0',
-                  color: '#0a1f0f', borderRadius: '2px',
+                  color: '#0a1f0f', borderRadius: '14px',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                  fontSize: '11px', letterSpacing: '2px', fontWeight: 700,
+                  fontSize: '11px', letterSpacing: '0.8px', fontWeight: 700,
                 }}
               >
                 19TH HOLE <ChevronRight size={14} />
@@ -1540,9 +1544,9 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
                   flex: 1, padding: '14px',
                   background: '#6b9e4e',
                   border: '2px solid #6b9e4e',
-                  color: '#0a1f0f', borderRadius: '2px',
+                  color: '#0a1f0f', borderRadius: '14px',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                  fontSize: '11px', letterSpacing: '2px', fontWeight: 700,
+                  fontSize: '11px', letterSpacing: '0.8px', fontWeight: 700,
                 }}
               >
                 <Lock size={14} /> COMPLETE ROUND
@@ -1558,10 +1562,10 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
                 flex: 1, padding: '14px',
                 background: '#d4a574',
                 border: '1px solid #d4a574',
-                color: '#0a1f0f', borderRadius: '2px',
+                color: '#0a1f0f', borderRadius: '14px',
                 opacity: currentHole === lastIdx ? 0.3 : 1,
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                fontSize: '11px', letterSpacing: '2px', fontWeight: 700,
+                fontSize: '11px', letterSpacing: '0.8px', fontWeight: 700,
               }}
             >
               NEXT HOLE <ChevronRight size={14} />
@@ -1598,9 +1602,9 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
             background: isLocked ? 'rgba(244, 234, 213, 0.08)' : 'rgba(212, 165, 116, 0.18)',
             border: `2px solid ${isLocked ? 'rgba(212, 165, 116, 0.5)' : '#d4a574'}`,
             color: '#d4a574',
-            borderRadius: '2px',
+            borderRadius: '14px',
             fontSize: '11px',
-            letterSpacing: '3px',
+            letterSpacing: '1.2px',
             fontWeight: 700,
             display: 'flex',
             alignItems: 'center',
@@ -1639,7 +1643,7 @@ function HoleStrip({ round, currentHole, setCurrentHole, roundScores }) {
               background: active ? '#d4a574' : complete ? 'rgba(107, 158, 78, 0.2)' : 'transparent',
               border: `1px solid ${active ? '#d4a574' : complete ? '#6b9e4e' : 'rgba(212, 165, 116, 0.2)'}`,
               color: active ? '#0a1f0f' : '#f4ead5',
-              borderRadius: '2px',
+              borderRadius: '14px',
               fontSize: '12px',
               fontWeight: active ? 700 : 400,
               flexShrink: 0,
@@ -1659,7 +1663,7 @@ function HoleStrip({ round, currentHole, setCurrentHole, roundScores }) {
             background: currentHole === round.holes ? '#c090d0' : 'transparent',
             border: `1px solid ${currentHole === round.holes ? '#c090d0' : 'rgba(192, 144, 208, 0.5)'}`,
             color: currentHole === round.holes ? '#0a1f0f' : '#c090d0',
-            borderRadius: '2px',
+            borderRadius: '14px',
             fontSize: '12px',
             fontWeight: 700,
             flexShrink: 0,
@@ -1685,7 +1689,7 @@ function TeeBadge({ tee, size = 'sm' }) {
       background: colors.bg,
       border: `1px solid ${colors.border}`,
       color: colors.text,
-      borderRadius: '2px',
+      borderRadius: '14px',
       fontWeight: 700,
       whiteSpace: 'nowrap',
       display: 'inline-block',
@@ -1706,7 +1710,7 @@ function PlayerAvatar({ player, size = 24, showBorder = false }) {
         width: `${size}px`, height: `${size}px`, borderRadius: '50%', flexShrink: 0,
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         background: '#c090d0', color: '#0a1f0f', border: showBorder ? '2px solid #d4a574' : 'none',
-        fontFamily: '"Unifraktur Maguntia", serif', fontSize: `${Math.round(size * 0.5)}px`,
+        fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: `${Math.round(size * 0.5)}px`,
         verticalAlign: 'middle', boxShadow: '0 1px 3px rgba(0,0,0,0.5)',
       }}>{player[0]}</span>
     );
@@ -1756,7 +1760,7 @@ function ShameSticker({ player, avatarSize = 90, seed = '' }) {
             borderRadius: '12px',
             fontSize: '11px',
             fontStyle: 'italic',
-            fontFamily: 'Georgia, serif',
+            fontFamily: '"Fraunces", Georgia, serif',
             lineHeight: 1.3,
             textAlign: 'center',
             boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
@@ -1781,11 +1785,10 @@ function ShameSticker({ player, avatarSize = 90, seed = '' }) {
       )}
       <PlayerAvatar player={player} size={avatarSize} />
       <span style={{
-        fontFamily: '"Special Elite", serif',
+        fontFamily: 'inherit', letterSpacing: '-0.1px',
         color: '#c44b4b',
         fontWeight: 700,
         fontSize: '14px',
-        letterSpacing: '1px',
       }}>{player}</span>
     </div>
   );
@@ -1807,7 +1810,7 @@ function AwardsBanner({ round, scores, snakes, ctp, compact = false }) {
           padding: pad,
           background: 'rgba(107, 158, 78, 0.1)',
           border: '1.5px solid #6b9e4e',
-          borderRadius: '4px',
+          borderRadius: '10px',
           display: 'flex',
           alignItems: 'center',
           gap: '12px',
@@ -1823,10 +1826,10 @@ function AwardsBanner({ round, scores, snakes, ctp, compact = false }) {
               if (!tier) return null;
               return (
                 <>
-                  <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#6b9e4e', fontWeight: 700, marginBottom: '3px' }}>
+                  <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#6b9e4e', fontWeight: 700, marginBottom: '3px' }}>
                     {tier.emoji} HOT STREAK · {awards.larson.streakLen} IN A ROW
                   </div>
-                  <div style={{ fontFamily: '"Special Elite", serif', fontSize: '14px', color: '#f4ead5', marginBottom: '3px' }}>
+                  <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '14px', color: '#f4ead5', marginBottom: '3px' }}>
                     {awards.larson.player} {tier.streakLabel}
                   </div>
                   <div style={{ fontSize: '10px', opacity: 0.8, fontStyle: 'italic', lineHeight: 1.3 }}>
@@ -1847,13 +1850,13 @@ function AwardsBanner({ round, scores, snakes, ctp, compact = false }) {
         const variant = pickRolphVariant(`${round.id}-${awards.rolph.player}-${awards.rolph.lastHole}`);
         const imgStyle = variant.imageStyle === 'circle'
           ? { width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover' }
-          : { width: '72px', height: '56px', objectFit: 'cover', borderRadius: '2px' };
+          : { width: '72px', height: '56px', objectFit: 'cover', borderRadius: '14px' };
         return (
           <div style={{
             padding: pad,
             background: 'rgba(196, 75, 75, 0.08)',
             border: '1.5px solid rgba(196, 75, 75, 0.6)',
-            borderRadius: '4px',
+            borderRadius: '10px',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
@@ -1864,10 +1867,10 @@ function AwardsBanner({ round, scores, snakes, ctp, compact = false }) {
               style={{ ...imgStyle, flexShrink: 0, boxShadow: '0 2px 6px rgba(0,0,0,0.4)' }}
             />
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#c44b4b', fontWeight: 700, marginBottom: '3px' }}>
+              <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#c44b4b', fontWeight: 700, marginBottom: '3px' }}>
                 🐬 COLD STREAK
               </div>
-              <div style={{ fontFamily: '"Special Elite", serif', fontSize: '14px', color: '#f4ead5', marginBottom: '3px' }}>
+              <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '14px', color: '#f4ead5', marginBottom: '3px' }}>
                 {awards.rolph.player} is {awards.rolph.severity === 'severe' ? 'shitting the bed' : 'struggling'}
               </div>
               <div style={{ fontSize: '10px', opacity: 0.8, fontStyle: 'italic', lineHeight: 1.3 }}>
@@ -1887,7 +1890,7 @@ function AwardsBanner({ round, scores, snakes, ctp, compact = false }) {
           padding: pad,
           background: 'rgba(212, 165, 116, 0.15)',
           border: '2px solid #d4a574',
-          borderRadius: '4px',
+          borderRadius: '10px',
           display: 'flex',
           alignItems: 'center',
           gap: '12px',
@@ -1907,10 +1910,10 @@ function AwardsBanner({ round, scores, snakes, ctp, compact = false }) {
             {awards.dinner.kind === 'ace' ? '🏆' : '🦅'}
           </div>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#d4a574', fontWeight: 700, marginBottom: '3px' }}>
+            <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#d4a574', fontWeight: 700, marginBottom: '3px' }}>
               {awards.dinner.kind === 'ace' ? '🏌️ HOLE-IN-ONE' : '🦅 EAGLE'} · FREE DINNER
             </div>
-            <div style={{ fontFamily: '"Special Elite", serif', fontSize: '14px', color: '#f4ead5', marginBottom: '3px' }}>
+            <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '14px', color: '#f4ead5', marginBottom: '3px' }}>
               {awards.dinner.player} earned a free dinner
             </div>
             <div style={{ fontSize: '10px', opacity: 0.8, fontStyle: 'italic', lineHeight: 1.3 }}>
@@ -1938,16 +1941,16 @@ function Hole19thCard({ round, holeIdx, roundSideBets, setShowSideBetModal, setS
     <div style={{
       background: 'rgba(192, 144, 208, 0.06)',
       border: '2px solid #c090d0',
-      borderRadius: '4px',
+      borderRadius: '10px',
       padding: '14px 12px',
       marginBottom: '10px',
     }}>
       {/* Header */}
       <div style={{ textAlign: 'center', marginBottom: '12px' }}>
-        <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#c090d0', fontWeight: 700, marginBottom: '4px' }}>
+        <div style={{ fontSize: '9px', letterSpacing: '1.2px', color: '#c090d0', fontWeight: 700, marginBottom: '4px' }}>
           ⚡ 19TH HOLE · BET ONLY ⚡
         </div>
-        <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '36px', color: '#f4ead5', lineHeight: 1 }}>
+        <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '36px', color: '#f4ead5', lineHeight: 1 }}>
           For Frank
         </div>
       </div>
@@ -1961,7 +1964,7 @@ function Hole19thCard({ round, holeIdx, roundSideBets, setShowSideBetModal, setS
           color: '#0a1f0f',
           padding: '14px 16px',
           borderRadius: '6px',
-          fontFamily: '"Special Elite", serif',
+          fontFamily: 'inherit', letterSpacing: '-0.1px',
           fontSize: '13px',
           lineHeight: 1.45,
           fontStyle: 'italic',
@@ -2001,9 +2004,9 @@ function Hole19thCard({ round, holeIdx, roundSideBets, setShowSideBetModal, setS
           background: '#c090d0',
           border: '1px solid #c090d0',
           color: '#0a1f0f',
-          borderRadius: '2px',
+          borderRadius: '14px',
           fontSize: '12px',
-          letterSpacing: '2px',
+          letterSpacing: '0.8px',
           fontWeight: 700,
           marginBottom: '12px',
         }}
@@ -2011,30 +2014,30 @@ function Hole19thCard({ round, holeIdx, roundSideBets, setShowSideBetModal, setS
         ⚡ {holeSideBets.length === 0 ? 'ADD A BET FOR FRANK' : 'ADD ANOTHER BET'}
       </button>
       {holeSideBets.length > 0 && (
-        <div style={{ fontSize: '9px', opacity: 0.55, textAlign: 'center', letterSpacing: '1px', marginTop: '-6px', marginBottom: '12px', fontStyle: 'italic' }}>
+        <div style={{ fontSize: '9px', opacity: 0.55, textAlign: 'center', letterSpacing: '0.4px', marginTop: '-6px', marginBottom: '12px', fontStyle: 'italic' }}>
           {holeSideBets.length} bet{holeSideBets.length !== 1 ? 's' : ''} on the table · stack as many as you want
         </div>
       )}
 
       {/* Side bets on the 19th */}
       {holeSideBets.length > 0 && (
-        <div style={{ padding: '10px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(192, 144, 208, 0.3)', borderRadius: '2px' }}>
-          <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#c090d0', marginBottom: '8px', textAlign: 'center' }}>
+        <div style={{ padding: '10px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(192, 144, 208, 0.3)', borderRadius: '14px' }}>
+          <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#c090d0', marginBottom: '8px', textAlign: 'center' }}>
             ⚡ FRANK'S BETS ⚡
           </div>
           {holeSideBets.map((bet) => {
             const betType = bet.type || '1v1';
             const players = betType === 'everyone' ? (bet.players || PLAYERS) : [bet.player1, bet.player2];
             return (
-              <div key={bet.id} style={{ marginBottom: '6px', padding: '8px', background: 'rgba(0,0,0,0.25)', borderRadius: '2px' }}>
+              <div key={bet.id} style={{ marginBottom: '6px', padding: '8px', background: 'rgba(0,0,0,0.25)', borderRadius: '14px' }}>
                 <div style={{ fontSize: '12px', marginBottom: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                   <span>
                     {betType === '1v1' ? (
                       <>
-                        <span style={{ fontFamily: '"Special Elite", serif' }}>{bet.player1}</span> vs <span style={{ fontFamily: '"Special Elite", serif' }}>{bet.player2}</span>
+                        <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{bet.player1}</span> vs <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{bet.player2}</span>
                       </>
                     ) : (
-                      <span style={{ fontFamily: '"Special Elite", serif' }}>{players.length}-WAY · all in</span>
+                      <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{players.length}-WAY · all in</span>
                     )}
                     <span style={{ color: '#d4a574', marginLeft: '6px', fontWeight: 600 }}>${bet.amount}{betType === 'everyone' ? '/ea' : ''}</span>
                   </span>
@@ -2055,7 +2058,7 @@ function Hole19thCard({ round, holeIdx, roundSideBets, setShowSideBetModal, setS
                         background: bet.winner === p ? '#6b9e4e' : 'transparent',
                         border: `1px solid ${bet.winner === p ? '#6b9e4e' : 'rgba(212, 165, 116, 0.3)'}`,
                         color: bet.winner === p ? '#0a1f0f' : '#f4ead5',
-                        borderRadius: '2px', letterSpacing: '1px', fontWeight: bet.winner === p ? 700 : 400,
+                        borderRadius: '14px', letterSpacing: '0.4px', fontWeight: bet.winner === p ? 700 : 400,
                       }}
                     >{p} WON</button>
                   ))}
@@ -2127,17 +2130,17 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
       background: 'rgba(244, 234, 213, 0.04)',
       border: '1px solid rgba(212, 165, 116, 0.3)',
       padding: '16px 14px',
-      borderRadius: '2px',
+      borderRadius: '14px',
     }}>
       {/* Hole header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '14px', paddingBottom: '10px', borderBottom: '1px dashed rgba(212, 165, 116, 0.2)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '14px', paddingBottom: '10px', borderBottom: '1px solid rgba(212, 165, 116, 0.2)' }}>
         <div>
-          <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#d4a574' }}>HOLE</div>
-          <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '46px', lineHeight: 0.9, color: '#f4ead5' }}>
+          <div style={{ fontSize: '9px', letterSpacing: '1.2px', color: '#d4a574' }}>HOLE</div>
+          <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '46px', lineHeight: 0.9, color: '#f4ead5' }}>
             {holeIdx + 1}
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '10px', letterSpacing: '1.5px', opacity: 0.7 }}>
+        <div style={{ textAlign: 'right', fontSize: '10px', letterSpacing: '0.6px', opacity: 0.7 }}>
           <div>PAR <span style={{ color: '#d4a574', fontSize: '14px', fontWeight: 600 }}>{par}</span></div>
           {round.type === 'standard' && <div style={{ marginTop: '3px' }}>HCP IDX {hcpIdx}</div>}
           {round.type === 'standard' && par === 3 && (
@@ -2146,11 +2149,11 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
               padding: '2px 6px',
               background: 'rgba(212, 165, 116, 0.15)',
               border: '1px solid rgba(212, 165, 116, 0.5)',
-              borderRadius: '2px',
+              borderRadius: '14px',
               display: 'inline-block',
               fontSize: '9px',
               color: '#d4a574',
-              letterSpacing: '1px',
+              letterSpacing: '0.4px',
               fontWeight: 600,
             }}>
               ⛳ CTP · ${CTP_PAR3_VALUE}
@@ -2167,7 +2170,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
           padding: '8px 10px',
           marginBottom: '14px',
           fontSize: '10px',
-          letterSpacing: '1.5px',
+          letterSpacing: '0.6px',
           textAlign: 'center',
         }}>
           {soloPlayer ? (
@@ -2203,23 +2206,23 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
               alignItems: 'center',
               padding: '7px',
               background: 'rgba(0,0,0,0.2)',
-              borderRadius: '2px',
+              borderRadius: '14px',
             }}>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={{ fontFamily: '"Special Elite", serif', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                   {p}
                   <TeeBadge tee={resolveTeeForHole(round.tees[p], holeIdx, round)} />
                   {(() => {
                     const tee = resolveTeeForHole(round.tees[p], holeIdx, round);
                     const yds = round.yardages?.[tee]?.[holeIdx];
                     return yds ? (
-                      <span style={{ fontSize: '10px', color: '#d4a574', opacity: 0.85, fontWeight: 600, fontFamily: '"DM Mono", monospace' }}>
+                      <span style={{ fontSize: '10px', color: '#d4a574', opacity: 0.85, fontWeight: 600, fontFamily: 'inherit' }}>
                         {yds}y
                       </span>
                     ) : null;
                   })()}
                   {hasStroke && (
-                    <span style={{ fontSize: '9px', padding: '1px 4px', background: '#d4a574', color: '#0a1f0f', borderRadius: '2px', fontWeight: 700 }}>
+                    <span style={{ fontSize: '9px', padding: '1px 4px', background: '#d4a574', color: '#0a1f0f', borderRadius: '14px', fontWeight: 700 }}>
                       +{strokesThisHole === 0.5 ? '½' : strokesThisHole}
                     </span>
                   )}
@@ -2237,7 +2240,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                     const cur = parseInt(gross, 10) || 0;
                     if (cur > 1) setHoleScore(holeIdx, p, String(cur - 1));
                   }}
-                  style={{ width: '30px', height: '36px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: '#d4a574', borderRadius: '2px', fontSize: '17px' }}
+                  style={{ width: '30px', height: '36px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: '#d4a574', borderRadius: '14px', fontSize: '17px' }}
                 >−</button>
                 <input
                   type="number"
@@ -2253,8 +2256,8 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                     border: '1px solid rgba(212, 165, 116, 0.4)',
                     color: '#f4ead5',
                     fontSize: '17px',
-                    borderRadius: '2px',
-                    fontFamily: '"DM Mono", monospace',
+                    borderRadius: '14px',
+                    fontFamily: 'inherit',
                     fontWeight: 600,
                   }}
                 />
@@ -2263,7 +2266,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                     const cur = parseInt(gross, 10) || 0;
                     setHoleScore(holeIdx, p, String(cur + 1));
                   }}
-                  style={{ width: '30px', height: '36px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: '#d4a574', borderRadius: '2px', fontSize: '17px' }}
+                  style={{ width: '30px', height: '36px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: '#d4a574', borderRadius: '14px', fontSize: '17px' }}
                 >+</button>
               </div>
 
@@ -2276,7 +2279,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                     background: isSnake ? '#c44b4b' : 'transparent',
                     border: `1px solid ${isSnake ? '#c44b4b' : 'rgba(196, 75, 75, 0.3)'}`,
                     color: isSnake ? '#fff' : 'rgba(196, 75, 75, 0.6)',
-                    borderRadius: '2px',
+                    borderRadius: '14px',
                     fontSize: '9px',
                   }}
                 >🐍</button>
@@ -2289,7 +2292,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                       background: isCtp ? '#d4a574' : 'transparent',
                       border: `1px solid ${isCtp ? '#d4a574' : 'rgba(212, 165, 116, 0.3)'}`,
                       color: isCtp ? '#0a1f0f' : 'rgba(212, 165, 116, 0.6)',
-                      borderRadius: '2px',
+                      borderRadius: '14px',
                       fontSize: '9px',
                     }}
                   >⛳</button>
@@ -2300,7 +2303,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
         })}
       </div>
 
-      <div style={{ display: 'flex', gap: '10px', fontSize: '8px', opacity: 0.5, letterSpacing: '1px', borderTop: '1px dashed rgba(212, 165, 116, 0.15)', paddingTop: '8px' }}>
+      <div style={{ display: 'flex', gap: '10px', fontSize: '8px', opacity: 0.5, letterSpacing: '0.4px', borderTop: '1px solid rgba(212, 165, 116, 0.15)', paddingTop: '8px' }}>
         <span>🐍 = 3-PUTT</span>
         {(round.type === 'cliffhangers' || par === 3) && <span>⛳ = CLOSEST TO PIN</span>}
       </div>
@@ -2311,9 +2314,9 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
           padding: '8px',
           background: matchResult.winner === 'tie' ? 'rgba(244, 234, 213, 0.05)' : 'rgba(107, 158, 78, 0.15)',
           border: `1px solid ${matchResult.winner === 'tie' ? 'rgba(212, 165, 116, 0.3)' : '#6b9e4e'}`,
-          borderRadius: '2px',
+          borderRadius: '14px',
           fontSize: '11px',
-          letterSpacing: '1.5px',
+          letterSpacing: '0.6px',
           textAlign: 'center',
         }}>
           <Trophy size={11} style={{ display: 'inline', marginRight: '5px', verticalAlign: 'middle' }} />
@@ -2323,22 +2326,22 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
 
       {/* Side Bets on this hole */}
       {holeSideBets.length > 0 && (
-        <div style={{ marginTop: '10px', padding: '8px', background: 'rgba(180, 120, 200, 0.08)', border: '1px solid rgba(180, 120, 200, 0.4)', borderRadius: '2px' }}>
-          <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#c090d0', marginBottom: '6px', textAlign: 'center' }}>⚡ SIDE BETS ⚡</div>
+        <div style={{ marginTop: '10px', padding: '8px', background: 'rgba(180, 120, 200, 0.08)', border: '1px solid rgba(180, 120, 200, 0.4)', borderRadius: '14px' }}>
+          <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#c090d0', marginBottom: '6px', textAlign: 'center' }}>⚡ SIDE BETS ⚡</div>
           {holeSideBets.map((bet) => {
             // Legacy bets default to '1v1' if type is missing
             const betType = bet.type || '1v1';
             const players = betType === 'everyone' ? (bet.players || PLAYERS) : [bet.player1, bet.player2];
             return (
-              <div key={bet.id} style={{ marginBottom: '6px', padding: '6px', background: 'rgba(0,0,0,0.15)', borderRadius: '2px' }}>
+              <div key={bet.id} style={{ marginBottom: '6px', padding: '6px', background: 'rgba(0,0,0,0.15)', borderRadius: '14px' }}>
                 <div style={{ fontSize: '11px', marginBottom: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
                   <span>
                     {betType === '1v1' ? (
                       <>
-                        <span style={{ fontFamily: '"Special Elite", serif' }}>{bet.player1}</span> vs <span style={{ fontFamily: '"Special Elite", serif' }}>{bet.player2}</span>
+                        <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{bet.player1}</span> vs <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{bet.player2}</span>
                       </>
                     ) : (
-                      <span style={{ fontFamily: '"Special Elite", serif' }}>{players.length}-WAY · all in</span>
+                      <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{players.length}-WAY · all in</span>
                     )}
                     <span style={{ color: '#d4a574', marginLeft: '6px', fontWeight: 600 }}>${bet.amount}{betType === 'everyone' ? '/ea' : ''}</span>
                   </span>
@@ -2359,7 +2362,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                         background: bet.winner === p ? '#6b9e4e' : 'transparent',
                         border: `1px solid ${bet.winner === p ? '#6b9e4e' : 'rgba(212, 165, 116, 0.3)'}`,
                         color: bet.winner === p ? '#0a1f0f' : '#f4ead5',
-                        borderRadius: '2px', letterSpacing: '1px', fontWeight: bet.winner === p ? 700 : 400,
+                        borderRadius: '14px', letterSpacing: '0.4px', fontWeight: bet.winner === p ? 700 : 400,
                       }}
                     >{p} WON</button>
                   ))}
@@ -2381,9 +2384,9 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
             background: 'rgba(180, 120, 200, 0.15)',
             border: '1px solid rgba(180, 120, 200, 0.5)',
             color: '#c090d0',
-            borderRadius: '2px',
+            borderRadius: '14px',
             fontSize: '10px',
-            letterSpacing: '2px',
+            letterSpacing: '0.8px',
             fontWeight: 600,
           }}
         >⚡ ADD SIDE BET</button>
@@ -2394,9 +2397,9 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
             background: 'transparent',
             border: '1px solid rgba(196, 75, 75, 0.5)',
             color: 'rgba(196, 75, 75, 0.9)',
-            borderRadius: '2px',
+            borderRadius: '14px',
             fontSize: '10px',
-            letterSpacing: '2px',
+            letterSpacing: '0.8px',
             fontWeight: 600,
           }}
         >↺ CLEAR HOLE</button>
@@ -2440,9 +2443,9 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
   }[outcome];
 
   return (
-    <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(196, 75, 75, 0.07)', border: '1px dashed rgba(196, 75, 75, 0.55)', borderRadius: '2px' }}>
+    <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(196, 75, 75, 0.07)', border: '1px solid rgba(196, 75, 75, 0.55)', borderRadius: '14px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
-        <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#e07a5f', fontWeight: 700 }}>
+        <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#e07a5f', fontWeight: 700 }}>
           🎰 {cfg.player.toUpperCase()} O/U DOUBLE BOGEY
         </div>
         <div style={{ fontSize: '10px', opacity: 0.75 }}>
@@ -2459,7 +2462,7 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
         };
         return (
           <div key={b} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto 44px', gap: '4px', alignItems: 'center', padding: '3px 0' }}>
-            <span style={{ fontFamily: '"Special Elite", serif', fontSize: '13px' }}>{b}</span>
+            <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '13px' }}>{b}</span>
             {['over', 'under', 'pickup'].map((side) => {
               const on = pick === side;
               const st = sideStyle[side];
@@ -2469,7 +2472,7 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
                   onClick={() => setPick(b, side)}
                   disabled={closed}
                   style={{
-                    padding: '5px 7px', fontSize: '9px', letterSpacing: '0.5px', borderRadius: '2px', fontWeight: on ? 700 : 400,
+                    padding: '5px 7px', fontSize: '9px', letterSpacing: '0.5px', borderRadius: '14px', fontWeight: on ? 700 : 400,
                     background: on ? st.bg : 'transparent',
                     border: '1px solid ' + st.border,
                     color: on ? '#0a1f0f' : st.fg,
@@ -2491,7 +2494,7 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
         <button
           onClick={togglePickup}
           style={{
-            width: '100%', marginTop: '8px', padding: '7px', borderRadius: '2px', fontSize: '10px', letterSpacing: '2px', fontWeight: 700,
+            width: '100%', marginTop: '8px', padding: '7px', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.8px', fontWeight: 700,
             background: pickedUp ? '#c090d0' : 'transparent',
             border: '1px solid rgba(192, 144, 208, 0.7)',
             color: pickedUp ? '#0a1f0f' : '#c090d0',
@@ -2538,10 +2541,10 @@ function SwingTimer({ round, currentHole }) {
   };
 
   return (
-    <div style={{ marginTop: '12px', border: '1px solid rgba(192, 144, 208, 0.5)', background: 'rgba(192, 144, 208, 0.06)', borderRadius: '2px' }}>
+    <div style={{ marginTop: '12px', border: '1px solid rgba(192, 144, 208, 0.5)', background: 'rgba(192, 144, 208, 0.06)', borderRadius: '14px' }}>
       <button
         onClick={() => setOpen(!open)}
-        style={{ width: '100%', padding: '10px', background: 'transparent', border: 'none', color: '#c090d0', fontSize: '10px', letterSpacing: '2px', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}
+        style={{ width: '100%', padding: '10px', background: 'transparent', border: 'none', color: '#c090d0', fontSize: '10px', letterSpacing: '0.8px', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}
       >
         <span>⏱ {cfg.player.toUpperCase()} SHOT CLOCK</span>
         <span style={{ opacity: 0.7, fontWeight: 400 }}>
@@ -2551,19 +2554,19 @@ function SwingTimer({ round, currentHole }) {
       {open && (
         <div style={{ padding: '0 12px 12px' }}>
           <div style={{
-            textAlign: 'center', fontFamily: '"DM Mono", monospace', fontSize: '54px', fontWeight: 700, lineHeight: 1.1,
+            textAlign: 'center', fontFamily: 'inherit', fontSize: '54px', fontWeight: 700, lineHeight: 1.1,
             color: over ? '#c44b4b' : startedAt ? '#f4ead5' : 'rgba(244, 234, 213, 0.35)',
           }}>
             {elapsed.toFixed(1)}s
           </div>
-          <div style={{ textAlign: 'center', fontSize: '10px', letterSpacing: '2px', minHeight: '14px', color: over ? '#c44b4b' : '#d4a574', fontWeight: 700 }}>
+          <div style={{ textAlign: 'center', fontSize: '10px', letterSpacing: '0.8px', minHeight: '14px', color: over ? '#c44b4b' : '#d4a574', fontWeight: 700 }}>
             {over ? '🚨 DELAY OF GAME 🚨' : startedAt ? 'HE IS ADDRESSING THE BALL…' : 'Limit ' + cfg.limit + 's · start when he sets up'}
           </div>
           <button
             onClick={() => (startedAt ? stop() : setStartedAt(Date.now()))}
             disabled={locked}
             style={{
-              width: '100%', marginTop: '10px', padding: '16px', borderRadius: '2px', fontSize: '13px', letterSpacing: '3px', fontWeight: 700,
+              width: '100%', marginTop: '10px', padding: '16px', borderRadius: '14px', fontSize: '13px', letterSpacing: '1.2px', fontWeight: 700,
               background: startedAt ? '#c44b4b' : '#c090d0', border: 'none', color: '#0a1f0f', opacity: locked ? 0.4 : 1,
             }}
           >{startedAt ? 'HE SWUNG — STOP' : 'START CLOCK'}</button>
@@ -2574,8 +2577,8 @@ function SwingTimer({ round, currentHole }) {
               ['VIOLATIONS', String(violations)],
               ['TRIP RECORD', tripSlowest ? tripSlowest + 's' : '—'],
             ].map(([k, v]) => (
-              <div key={k} style={{ background: 'rgba(0,0,0,0.2)', padding: '6px 2px', borderRadius: '2px' }}>
-                <div style={{ fontSize: '8px', letterSpacing: '1px', opacity: 0.6 }}>{k}</div>
+              <div key={k} style={{ background: 'rgba(0,0,0,0.2)', padding: '6px 2px', borderRadius: '14px' }}>
+                <div style={{ fontSize: '8px', letterSpacing: '0.4px', opacity: 0.6 }}>{k}</div>
                 <div style={{ fontSize: '14px', fontWeight: 700, color: '#d4a574' }}>{v}</div>
               </div>
             ))}
@@ -2635,10 +2638,10 @@ function GhinCard({ round, scores }) {
   const cell = { textAlign: 'center', padding: '3px 0', fontSize: '11px' };
 
   return (
-    <div style={{ marginTop: '12px', border: '1px solid rgba(107, 158, 78, 0.55)', background: 'rgba(107, 158, 78, 0.06)', borderRadius: '2px' }}>
+    <div style={{ marginTop: '12px', border: '1px solid rgba(107, 158, 78, 0.55)', background: 'rgba(107, 158, 78, 0.06)', borderRadius: '14px' }}>
       <button
         onClick={() => setOpen(!open)}
-        style={{ width: '100%', padding: '10px', background: 'transparent', border: 'none', color: '#8fc06e', fontSize: '10px', letterSpacing: '2px', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}
+        style={{ width: '100%', padding: '10px', background: 'transparent', border: 'none', color: '#8fc06e', fontSize: '10px', letterSpacing: '0.8px', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}
       >
         <span>📲 POST TO GHIN</span>
         <span style={{ fontWeight: 400, opacity: 0.8 }}>
@@ -2658,10 +2661,10 @@ function GhinCard({ round, scores }) {
             const tee = round.tees?.[p];
             const hint = ghinTeeHint(round, tee);
             return (
-              <div key={p} style={{ padding: '10px 0', borderTop: '1px dashed rgba(212, 165, 116, 0.2)', opacity: posted[p] ? 0.55 : 1 }}>
+              <div key={p} style={{ padding: '10px 0', borderTop: '1px solid rgba(212, 165, 116, 0.2)', opacity: posted[p] ? 0.55 : 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                   <div>
-                    <span style={{ fontFamily: '"Special Elite", serif', fontSize: '15px' }}>{p}</span>
+                    <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px' }}>{p}</span>
                     {tee && <span style={{ marginLeft: '8px' }}><TeeBadge tee={tee} /></span>}
                   </div>
                   <div style={{ fontSize: '18px', fontWeight: 700, color: '#d4a574' }}>
@@ -2675,7 +2678,7 @@ function GhinCard({ round, scores }) {
                     {g.slice(start, start + 9).map((sc, i) => {
                       const par = round.pars[start + i];
                       return (
-                        <div key={i} style={{ ...cell, background: 'rgba(0,0,0,0.2)', margin: '0 1px', borderRadius: '2px' }}>
+                        <div key={i} style={{ ...cell, background: 'rgba(0,0,0,0.2)', margin: '0 1px', borderRadius: '14px' }}>
                           <div style={{ fontSize: '7px', opacity: 0.45 }}>{start + i + 1}</div>
                           <div style={{ fontWeight: 700, color: sc < par ? '#6b9e4e' : sc > par + 1 ? '#c44b4b' : '#f4ead5' }}>{sc}</div>
                         </div>
@@ -2686,7 +2689,7 @@ function GhinCard({ round, scores }) {
                 <button
                   onClick={() => toggle(p)}
                   style={{
-                    width: '100%', marginTop: '6px', padding: '8px', borderRadius: '2px', fontSize: '10px', letterSpacing: '2px', fontWeight: 700,
+                    width: '100%', marginTop: '6px', padding: '8px', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.8px', fontWeight: 700,
                     background: posted[p] ? '#6b9e4e' : 'transparent', border: '1px solid rgba(107, 158, 78, 0.7)',
                     color: posted[p] ? '#0a1f0f' : '#8fc06e',
                   }}
@@ -2698,7 +2701,7 @@ function GhinCard({ round, scores }) {
             href="https://www.ghin.com/login"
             target="_blank"
             rel="noreferrer"
-            style={{ display: 'block', textAlign: 'center', marginTop: '10px', padding: '12px', background: '#8fc06e', color: '#0a1f0f', borderRadius: '2px', fontSize: '11px', letterSpacing: '3px', fontWeight: 700, textDecoration: 'none' }}
+            style={{ display: 'block', textAlign: 'center', marginTop: '10px', padding: '12px', background: '#8fc06e', color: '#0a1f0f', borderRadius: '14px', fontSize: '11px', letterSpacing: '1.2px', fontWeight: 700, textDecoration: 'none' }}
           >OPEN GHIN ↗</a>
           <div style={{ fontSize: '9px', opacity: 0.5, textAlign: 'center', marginTop: '6px', fontStyle: 'italic' }}>
             Post the same day. Or open the GHIN app on your phone.
@@ -2716,8 +2719,8 @@ function GhinReminder({ scores, setRoundIdx, setView }) {
   const byRound = {};
   pending.forEach(({ round, player }) => { (byRound[round.id] = byRound[round.id] || { round, players: [] }).players.push(player); });
   return (
-    <div style={{ marginBottom: '16px', padding: '10px 12px', border: '1px solid rgba(107, 158, 78, 0.6)', background: 'rgba(107, 158, 78, 0.08)', borderRadius: '2px' }}>
-      <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#8fc06e', fontWeight: 700, marginBottom: '6px' }}>📲 POST YOUR SCORES TO GHIN</div>
+    <div style={{ marginBottom: '16px', padding: '10px 12px', border: '1px solid rgba(107, 158, 78, 0.6)', background: 'rgba(107, 158, 78, 0.08)', borderRadius: '14px' }}>
+      <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#8fc06e', fontWeight: 700, marginBottom: '6px' }}>📲 POST YOUR SCORES TO GHIN</div>
       {Object.values(byRound).map(({ round, players }) => (
         <button
           key={round.id}
@@ -2779,7 +2782,7 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
         style={{
           background: '#0d2818',
           border: '2px solid #c090d0',
-          borderRadius: '4px',
+          borderRadius: '10px',
           padding: '24px 20px',
           maxWidth: '340px',
           width: '100%',
@@ -2788,13 +2791,13 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#c090d0', marginBottom: '4px' }}>⚡ SIDE BET · HOLE {holeIdx + 1} ⚡</div>
-          <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '24px', color: '#f4ead5' }}>Double or Nothing</div>
+          <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#c090d0', marginBottom: '4px' }}>⚡ SIDE BET · HOLE {holeIdx + 1} ⚡</div>
+          <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '24px', color: '#f4ead5' }}>Double or Nothing</div>
         </div>
 
         {/* Bet Type Selector */}
         <div style={{ marginBottom: '16px' }}>
-          <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '6px' }}>BET TYPE</div>
+          <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '6px' }}>BET TYPE</div>
           <div style={{ display: 'flex', gap: '4px' }}>
             <button
               onClick={() => setBetType('1v1')}
@@ -2803,9 +2806,9 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
                 background: betType === '1v1' ? '#c090d0' : 'transparent',
                 border: `1px solid ${betType === '1v1' ? '#c090d0' : 'rgba(192, 144, 208, 0.4)'}`,
                 color: betType === '1v1' ? '#0a1f0f' : '#f4ead5',
-                borderRadius: '2px',
+                borderRadius: '14px',
                 fontSize: '11px',
-                letterSpacing: '1px',
+                letterSpacing: '0.4px',
                 fontWeight: betType === '1v1' ? 700 : 400,
               }}
             >HEAD TO HEAD</button>
@@ -2816,9 +2819,9 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
                 background: betType === 'everyone' ? '#c090d0' : 'transparent',
                 border: `1px solid ${betType === 'everyone' ? '#c090d0' : 'rgba(192, 144, 208, 0.4)'}`,
                 color: betType === 'everyone' ? '#0a1f0f' : '#f4ead5',
-                borderRadius: '2px',
+                borderRadius: '14px',
                 fontSize: '11px',
-                letterSpacing: '1px',
+                letterSpacing: '0.4px',
                 fontWeight: betType === 'everyone' ? 700 : 400,
               }}
             >EVERYONE IN</button>
@@ -2829,7 +2832,7 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
           <>
             {/* Player 1 */}
             <div style={{ marginBottom: '14px' }}>
-              <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '6px' }}>PLAYER 1</div>
+              <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '6px' }}>PLAYER 1</div>
               <div style={{ display: 'flex', gap: '4px' }}>
                 {PLAYERS.map((p) => (
                   <button
@@ -2840,9 +2843,9 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
                       background: player1 === p ? '#d4a574' : 'transparent',
                       border: `1px solid ${player1 === p ? '#d4a574' : 'rgba(212, 165, 116, 0.3)'}`,
                       color: player1 === p ? '#0a1f0f' : '#f4ead5',
-                      borderRadius: '2px',
+                      borderRadius: '14px',
                       fontSize: '12px',
-                      fontFamily: '"Special Elite", serif',
+                      fontFamily: 'inherit', letterSpacing: '-0.1px',
                       fontWeight: player1 === p ? 700 : 400,
                     }}
                   >{p}</button>
@@ -2850,11 +2853,11 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
               </div>
             </div>
 
-            <div style={{ textAlign: 'center', color: '#c090d0', fontSize: '12px', letterSpacing: '2px', marginBottom: '14px' }}>VS</div>
+            <div style={{ textAlign: 'center', color: '#c090d0', fontSize: '12px', letterSpacing: '0.8px', marginBottom: '14px' }}>VS</div>
 
             {/* Player 2 */}
             <div style={{ marginBottom: '16px' }}>
-              <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '6px' }}>PLAYER 2</div>
+              <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '6px' }}>PLAYER 2</div>
               <div style={{ display: 'flex', gap: '4px' }}>
                 {PLAYERS.map((p) => (
                   <button
@@ -2865,9 +2868,9 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
                       background: player2 === p ? '#d4a574' : 'transparent',
                       border: `1px solid ${player2 === p ? '#d4a574' : 'rgba(212, 165, 116, 0.3)'}`,
                       color: player2 === p ? '#0a1f0f' : '#f4ead5',
-                      borderRadius: '2px',
+                      borderRadius: '14px',
                       fontSize: '12px',
-                      fontFamily: '"Special Elite", serif',
+                      fontFamily: 'inherit', letterSpacing: '-0.1px',
                       fontWeight: player2 === p ? 700 : 400,
                       opacity: p === player1 ? 0.3 : 1,
                     }}
@@ -2883,10 +2886,10 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
             padding: '12px',
             background: 'rgba(192, 144, 208, 0.1)',
             border: '1px solid rgba(192, 144, 208, 0.4)',
-            borderRadius: '2px',
+            borderRadius: '14px',
             textAlign: 'center',
           }}>
-            <div style={{ fontFamily: '"Special Elite", serif', fontSize: '14px', color: '#f4ead5', marginBottom: '4px' }}>
+            <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '14px', color: '#f4ead5', marginBottom: '4px' }}>
               All 3 players
             </div>
             <div style={{ fontSize: '10px', opacity: 0.7, lineHeight: 1.4 }}>
@@ -2899,7 +2902,7 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
 
         {/* Comment */}
         <div style={{ marginBottom: '16px' }}>
-          <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '6px' }}>WHAT'S THE BET? <span style={{ opacity: 0.5 }}>(optional)</span></div>
+          <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '6px' }}>WHAT'S THE BET? <span style={{ opacity: 0.5 }}>(optional)</span></div>
           <input
             type="text"
             value={comment}
@@ -2912,8 +2915,8 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
               border: '1px solid rgba(212, 165, 116, 0.4)',
               color: '#f4ead5',
               fontSize: '13px',
-              borderRadius: '2px',
-              fontFamily: '"Special Elite", serif',
+              borderRadius: '14px',
+              fontFamily: 'inherit', letterSpacing: '-0.1px',
               boxSizing: 'border-box',
             }}
           />
@@ -2921,7 +2924,7 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
 
         {/* Amount */}
         <div style={{ marginBottom: '20px' }}>
-          <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '6px' }}>
+          <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '6px' }}>
             AMOUNT ($){betType === 'everyone' ? ' · per player' : ''}
           </div>
           <div style={{ display: 'flex', gap: '4px', marginBottom: '6px' }}>
@@ -2934,7 +2937,7 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
                   background: amount === String(v) ? 'rgba(212, 165, 116, 0.3)' : 'transparent',
                   border: `1px solid rgba(212, 165, 116, 0.3)`,
                   color: '#f4ead5',
-                  borderRadius: '2px',
+                  borderRadius: '14px',
                   fontSize: '11px',
                 }}
               >${v}</button>
@@ -2952,8 +2955,8 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
               border: '1px solid rgba(212, 165, 116, 0.4)',
               color: '#f4ead5',
               fontSize: '16px',
-              borderRadius: '2px',
-              fontFamily: '"DM Mono", monospace',
+              borderRadius: '14px',
+              fontFamily: 'inherit',
               textAlign: 'center',
               boxSizing: 'border-box',
             }}
@@ -2969,9 +2972,9 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
               background: 'transparent',
               border: '1px solid rgba(244, 234, 213, 0.3)',
               color: '#f4ead5',
-              borderRadius: '2px',
+              borderRadius: '14px',
               fontSize: '11px',
-              letterSpacing: '2px',
+              letterSpacing: '0.8px',
             }}
           >CANCEL</button>
           <button
@@ -2981,9 +2984,9 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
               background: '#c090d0',
               border: '1px solid #c090d0',
               color: '#0a1f0f',
-              borderRadius: '2px',
+              borderRadius: '14px',
               fontSize: '11px',
-              letterSpacing: '2px',
+              letterSpacing: '0.8px',
               fontWeight: 700,
             }}
           >LOCK IT IN</button>
@@ -3032,7 +3035,7 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
         style={{
           background: '#0d2818',
           border: '2px solid #d4a574',
-          borderRadius: '4px',
+          borderRadius: '10px',
           padding: '20px 18px',
           maxWidth: '360px',
           width: '100%',
@@ -3054,7 +3057,7 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
             color: '#0a1f0f',
             padding: '10px 12px',
             borderRadius: '8px',
-            fontFamily: '"Special Elite", serif',
+            fontFamily: 'inherit', letterSpacing: '-0.1px',
             fontSize: '14px',
             lineHeight: 1.3,
           }}>
@@ -3072,8 +3075,8 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
         </div>
 
         <div style={{ textAlign: 'center', marginBottom: '14px' }}>
-          <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginBottom: '4px' }}>⚡ HOLE 1 PREDICTION ⚡</div>
-          <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '22px', color: '#f4ead5' }}>$20 per player</div>
+          <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '4px' }}>⚡ HOLE 1 PREDICTION ⚡</div>
+          <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '22px', color: '#f4ead5' }}>$20 per player</div>
           <div style={{ fontSize: '10px', opacity: 0.7, marginTop: '4px', fontStyle: 'italic' }}>
             closest gross score guess wins · {round.name} · par {coursePar}
           </div>
@@ -3082,7 +3085,7 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
         {/* Per-player input */}
         {PLAYERS.map((p) => (
           <div key={p} style={{ marginBottom: '12px' }}>
-            <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '4px' }}>{p}'S GUESS</div>
+            <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '4px' }}>{p}'S GUESS</div>
             <input
               type="number"
               inputMode="numeric"
@@ -3095,8 +3098,8 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
                 border: '1px solid rgba(212, 165, 116, 0.4)',
                 color: '#f4ead5',
                 fontSize: '18px',
-                borderRadius: '2px',
-                fontFamily: '"DM Mono", monospace',
+                borderRadius: '14px',
+                fontFamily: 'inherit',
                 textAlign: 'center',
                 boxSizing: 'border-box',
               }}
@@ -3113,9 +3116,9 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
               background: 'transparent',
               border: '1px solid rgba(244, 234, 213, 0.3)',
               color: '#f4ead5',
-              borderRadius: '2px',
+              borderRadius: '14px',
               fontSize: '11px',
-              letterSpacing: '2px',
+              letterSpacing: '0.8px',
             }}
           >LATER</button>
           <button
@@ -3125,9 +3128,9 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
               background: '#d4a574',
               border: '1px solid #d4a574',
               color: '#0a1f0f',
-              borderRadius: '2px',
+              borderRadius: '14px',
               fontSize: '11px',
-              letterSpacing: '2px',
+              letterSpacing: '0.8px',
               fontWeight: 700,
             }}
           >LOCK IT IN</button>
@@ -3190,13 +3193,13 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
 
     return (
       <div style={{ marginBottom: '16px' }}>
-        <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginBottom: '6px', textAlign: 'center' }}>
+        <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '6px', textAlign: 'center' }}>
           {label}
         </div>
         <div style={{
           overflowX: 'auto',
           border: '1px solid rgba(212, 165, 116, 0.3)',
-          borderRadius: '2px',
+          borderRadius: '14px',
           background: 'rgba(0,0,0,0.2)',
         }}>
           <div style={{ minWidth: `${80 + holeCount * 28 + 50}px` }}>
@@ -3206,7 +3209,7 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
               gridTemplateColumns: `60px repeat(${holeCount}, 28px) 50px`,
               fontSize: '9px',
               fontWeight: 700,
-              letterSpacing: '1px',
+              letterSpacing: '0.4px',
               background: 'rgba(212, 165, 116, 0.15)',
               borderBottom: '1px solid rgba(212, 165, 116, 0.3)',
             }}>
@@ -3226,9 +3229,9 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
               gridTemplateColumns: `60px repeat(${holeCount}, 28px) 50px`,
               fontSize: '10px',
               background: 'rgba(0,0,0,0.3)',
-              borderBottom: '1px dashed rgba(212, 165, 116, 0.2)',
+              borderBottom: '1px solid rgba(212, 165, 116, 0.2)',
             }}>
-              <div style={{ padding: '5px 4px', color: '#d4a574', letterSpacing: '1px', fontSize: '9px', fontWeight: 600 }}>PAR</div>
+              <div style={{ padding: '5px 4px', color: '#d4a574', letterSpacing: '0.4px', fontSize: '9px', fontWeight: 600 }}>PAR</div>
               {holeNumbers.map((h) => (
                 <div key={h} style={{ padding: '5px 0', textAlign: 'center', opacity: 0.7 }}>
                   {round.pars[h]}
@@ -3247,7 +3250,7 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
                 borderBottom: '1px solid rgba(212, 165, 116, 0.3)',
                 opacity: 0.55,
               }}>
-                <div style={{ padding: '4px', letterSpacing: '1px', fontSize: '8px' }}>HCP</div>
+                <div style={{ padding: '4px', letterSpacing: '0.4px', fontSize: '8px' }}>HCP</div>
                 {holeNumbers.map((h) => (
                   <div key={h} style={{ padding: '4px 0', textAlign: 'center' }}>
                     {round.handicapIndex[h]}
@@ -3264,11 +3267,11 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
                   display: 'grid',
                   gridTemplateColumns: `60px repeat(${holeCount}, 28px) 50px`,
                   fontSize: '13px',
-                  borderBottom: idx < PLAYERS.length - 1 ? '1px dashed rgba(212, 165, 116, 0.15)' : 'none',
+                  borderBottom: idx < PLAYERS.length - 1 ? '1px solid rgba(212, 165, 116, 0.15)' : 'none',
                 }}>
                   <div style={{
                     padding: '8px 4px',
-                    fontFamily: '"Special Elite", serif',
+                    fontFamily: 'inherit', letterSpacing: '-0.1px',
                     fontSize: '12px',
                     color: '#d4a574',
                     display: 'flex',
@@ -3363,7 +3366,7 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
         style={{
           background: '#0d2818',
           border: '2px solid #d4a574',
-          borderRadius: '4px',
+          borderRadius: '10px',
           padding: '18px 14px',
           maxWidth: '100%',
           margin: '0 auto',
@@ -3372,8 +3375,8 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <div>
-            <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574' }}>SCORECARD</div>
-            <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '22px', color: '#f4ead5' }}>
+            <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574' }}>SCORECARD</div>
+            <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '22px', color: '#f4ead5' }}>
               {round.name}
             </div>
           </div>
@@ -3384,7 +3387,7 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
               background: 'transparent',
               border: '1px solid rgba(212, 165, 116, 0.4)',
               color: '#d4a574',
-              borderRadius: '2px',
+              borderRadius: '14px',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}
           ><X size={16} /></button>
@@ -3401,9 +3404,9 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
               padding: '12px',
               background: 'rgba(212, 165, 116, 0.1)',
               border: '1px solid #d4a574',
-              borderRadius: '2px',
+              borderRadius: '14px',
             }}>
-              <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginBottom: '8px', textAlign: 'center' }}>
+              <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '8px', textAlign: 'center' }}>
                 TOTAL
               </div>
               {PLAYERS.map((p, idx) => {
@@ -3415,11 +3418,11 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
                     gridTemplateColumns: '1fr 0.7fr 0.7fr 0.7fr',
                     gap: '6px',
                     padding: '6px 0',
-                    borderTop: idx === 0 ? 'none' : '1px dashed rgba(212, 165, 116, 0.15)',
+                    borderTop: idx === 0 ? 'none' : '1px solid rgba(212, 165, 116, 0.15)',
                     fontSize: '13px',
                     alignItems: 'center',
                   }}>
-                    <span style={{ fontFamily: '"Special Elite", serif' }}>{p}</span>
+                    <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{p}</span>
                     <span style={{ textAlign: 'right', opacity: 0.7, fontSize: '11px' }}>
                       GROSS <span style={{ color: '#f4ead5', fontWeight: 600, fontSize: '14px', marginLeft: '4px' }}>{gross != null ? gross : '—'}</span>
                     </span>
@@ -3448,8 +3451,8 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
         )}
 
         {/* Legend */}
-        <div style={{ marginTop: '14px', padding: '10px', background: 'rgba(0,0,0,0.25)', borderRadius: '2px', fontSize: '9px', opacity: 0.75 }}>
-          <div style={{ letterSpacing: '2px', color: '#d4a574', marginBottom: '6px', fontSize: '9px', fontWeight: 600 }}>LEGEND</div>
+        <div style={{ marginTop: '14px', padding: '10px', background: 'rgba(0,0,0,0.25)', borderRadius: '14px', fontSize: '9px', opacity: 0.75 }}>
+          <div style={{ letterSpacing: '0.8px', color: '#d4a574', marginBottom: '6px', fontSize: '9px', fontWeight: 600 }}>LEGEND</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid #d4a574', display: 'inline-block' }}></span> Eagle
@@ -3458,7 +3461,7 @@ function ScorecardModal({ round, roundScores, roundSnakes, roundCtp, results, on
               <span style={{ width: '14px', height: '14px', borderRadius: '50%', background: '#d4a574', display: 'inline-block' }}></span> Birdie
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '14px', height: '14px', borderRadius: '2px', border: '1px solid rgba(244, 234, 213, 0.5)', display: 'inline-block' }}></span> Bogey
+              <span style={{ width: '14px', height: '14px', borderRadius: '14px', border: '1px solid rgba(244, 234, 213, 0.5)', display: 'inline-block' }}></span> Bogey
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '14px', height: '14px', borderRadius: '50%', border: '1px solid #c44b4b', display: 'inline-block' }}></span> Dbl+
@@ -3527,10 +3530,10 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
       background: 'rgba(10, 31, 15, 0.8)',
       border: '1px solid rgba(212, 165, 116, 0.3)',
       padding: '16px 14px',
-      borderRadius: '2px',
+      borderRadius: '14px',
     }}>
-      <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginBottom: '12px', textAlign: 'center' }}>
-        ⟢ ROUND SCORECARD ⟢
+      <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '12px', textAlign: 'center' }}>
+        ROUND SCORECARD
       </div>
 
       {/* Prediction status (standard rounds only) */}
@@ -3540,12 +3543,12 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
           padding: '10px',
           background: 'rgba(192, 144, 208, 0.08)',
           border: '1px solid rgba(192, 144, 208, 0.4)',
-          borderRadius: '2px',
+          borderRadius: '14px',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <img src="/herby.png" alt="Herby" style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover' }} />
-              <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#c090d0', fontWeight: 700 }}>
+              <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#c090d0', fontWeight: 700 }}>
                 ⚡ HERBY'S PREDICTION · $20
               </div>
             </div>
@@ -3557,9 +3560,9 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
                   background: 'transparent',
                   border: '1px solid rgba(192, 144, 208, 0.5)',
                   color: '#c090d0',
-                  borderRadius: '2px',
+                  borderRadius: '14px',
                   fontSize: '9px',
-                  letterSpacing: '1px',
+                  letterSpacing: '0.4px',
                 }}
               >
                 {pred.allPredicted ? 'EDIT' : 'ENTER'}
@@ -3586,7 +3589,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
                     fontSize: '12px',
                     alignItems: 'center',
                   }}>
-                    <span style={{ fontFamily: '"Special Elite", serif', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                       {isWinner && <Trophy size={11} style={{ color: '#d4a574' }} />}
                       {p}
                     </span>
@@ -3631,12 +3634,12 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
         padding: '10px',
         background: 'rgba(212, 165, 116, 0.08)',
         border: '1px solid rgba(212, 165, 116, 0.3)',
-        borderRadius: '2px',
+        borderRadius: '14px',
       }}>
-        <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '8px', fontWeight: 600, textAlign: 'center' }}>
+        <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '8px', fontWeight: 600, textAlign: 'center' }}>
           WHERE THINGS STAND
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.5fr 0.5fr 0.45fr 0.45fr 0.4fr 0.6fr', gap: '3px', fontSize: '9px', opacity: 0.55, letterSpacing: '1px', marginBottom: '4px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.5fr 0.5fr 0.45fr 0.45fr 0.4fr 0.6fr', gap: '3px', fontSize: '9px', opacity: 0.55, letterSpacing: '0.4px', marginBottom: '4px' }}>
           <div>PLAYER</div>
           <div style={{ textAlign: 'center' }}>{RULES.strokeFormat === 'nassau' ? 'NASSAU' : 'STROKE'}</div>
           <div style={{ textAlign: 'center' }}>MATCH</div>
@@ -3661,7 +3664,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
               fontSize: '12px',
               alignItems: 'center',
             }}>
-              <span style={{ fontFamily: '"Special Elite", serif', fontSize: '13px' }}>{lbName(p)}</span>
+              <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '13px' }}>{lbName(p)}</span>
               <span style={{ textAlign: 'center', color: stroke >= 0 ? '#6b9e4e' : '#c44b4b', fontSize: '11px' }}>
                 {stroke >= 0 ? '+' : ''}{stroke}
               </span>
@@ -3684,7 +3687,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
           );
         })}
         {(settledBetCount.total > 0 || settledBetCount.pending > 0) && (
-          <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '6px', textAlign: 'center', letterSpacing: '1px' }}>
+          <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '6px', textAlign: 'center', letterSpacing: '0.4px' }}>
             ⚡ {settledBetCount.total} side bet{settledBetCount.total !== 1 ? 's' : ''} settled
             {settledBetCount.pending > 0 && ` · ${settledBetCount.pending} pending`}
           </div>
@@ -3693,8 +3696,8 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
 
       {/* Strokes */}
       <div style={{ marginBottom: '14px' }}>
-        <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '2px', marginBottom: '6px' }}>STROKES</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.55fr 0.55fr 0.55fr 0.6fr', gap: '6px', fontSize: '9px', opacity: 0.5, letterSpacing: '1px', marginBottom: '4px' }}>
+        <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '0.8px', marginBottom: '6px' }}>STROKES</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.55fr 0.55fr 0.55fr 0.6fr', gap: '6px', fontSize: '9px', opacity: 0.5, letterSpacing: '0.4px', marginBottom: '4px' }}>
           <div>PLAYER</div>
           <div style={{ textAlign: 'right' }}>GROSS</div>
           <div style={{ textAlign: 'right' }}>HCP</div>
@@ -3707,10 +3710,10 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
             gridTemplateColumns: '1.2fr 0.55fr 0.55fr 0.55fr 0.6fr',
             gap: '6px',
             padding: '5px 0',
-            borderTop: i === 0 ? 'none' : '1px dashed rgba(212, 165, 116, 0.1)',
+            borderTop: i === 0 ? 'none' : '1px solid rgba(212, 165, 116, 0.1)',
             alignItems: 'center',
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontFamily: '"Special Elite", serif', fontSize: '13px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '13px' }}>
               {(results.strokePayouts[p] || 0) > 0 && (results.strokePayouts[p] === Math.max(...PLAYERS.map((q) => results.strokePayouts[q] || 0))) && <Crown size={11} style={{ color: '#d4a574' }} />}
               {p}
             </div>
@@ -3730,17 +3733,17 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
 
       {/* Nassau: front / back / overall */}
       {results.nassau && (
-        <div style={{ marginBottom: '14px', paddingTop: '10px', borderTop: '1px dashed rgba(212, 165, 116, 0.2)' }}>
-          <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '2px', marginBottom: '6px' }}>
+        <div style={{ marginBottom: '14px', paddingTop: '10px', borderTop: '1px solid rgba(212, 165, 116, 0.2)' }}>
+          <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '0.8px', marginBottom: '6px' }}>
             NASSAU · NET · WINNER COLLECTS FROM EACH PLAYER
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: `1.1fr repeat(${PLAYERS.length}, 0.6fr)`, gap: '4px', fontSize: '9px', opacity: 0.5, letterSpacing: '1px', marginBottom: '4px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `1.1fr repeat(${PLAYERS.length}, 0.6fr)`, gap: '4px', fontSize: '9px', opacity: 0.5, letterSpacing: '0.4px', marginBottom: '4px' }}>
             <div></div>
             {PLAYERS.map((p) => <div key={p} style={{ textAlign: 'center' }}>{p.toUpperCase().slice(0, 6)}</div>)}
           </div>
           {results.nassau.segments.map((seg) => (
-            <div key={seg.key} style={{ display: 'grid', gridTemplateColumns: `1.1fr repeat(${PLAYERS.length}, 0.6fr)`, gap: '4px', padding: '5px 0', alignItems: 'center', borderTop: '1px dashed rgba(212, 165, 116, 0.1)' }}>
-              <div style={{ fontSize: '10px', letterSpacing: '1px' }}>
+            <div key={seg.key} style={{ display: 'grid', gridTemplateColumns: `1.1fr repeat(${PLAYERS.length}, 0.6fr)`, gap: '4px', padding: '5px 0', alignItems: 'center', borderTop: '1px solid rgba(212, 165, 116, 0.1)' }}>
+              <div style={{ fontSize: '10px', letterSpacing: '0.4px' }}>
                 {seg.label} <span style={{ color: '#d4a574' }}>${seg.amount}</span>
                 <div style={{ fontSize: '8px', opacity: 0.55, marginTop: '1px' }}>
                   {!seg.complete ? 'in progress' : seg.winners.length === PLAYERS.length ? 'all tied · push' : seg.winners.length > 1 ? 'tied · split' : 'settled'}
@@ -3762,18 +3765,18 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
 
       {/* Match Play */}
       {round.type === 'standard' && (
-        <div style={{ marginBottom: '14px', paddingTop: '10px', borderTop: '1px dashed rgba(212, 165, 116, 0.2)' }}>
-          <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '2px', marginBottom: '6px' }}>
+        <div style={{ marginBottom: '14px', paddingTop: '10px', borderTop: '1px solid rgba(212, 165, 116, 0.2)' }}>
+          <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '0.8px', marginBottom: '6px' }}>
             MATCH PLAY{RULES.matchFormat === '2v2' ? ' · 2v2 BEST BALL' : ''} · POINTS BANK · ${MATCH_POINT_VALUE}/pt at trip end
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.6fr 0.6fr', gap: '6px', fontSize: '9px', opacity: 0.5, letterSpacing: '1px', marginBottom: '4px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.6fr 0.6fr', gap: '6px', fontSize: '9px', opacity: 0.5, letterSpacing: '0.4px', marginBottom: '4px' }}>
             <div>PLAYER</div>
             <div style={{ textAlign: 'right' }}>POINTS</div>
             <div style={{ textAlign: 'right' }}>$ if trip ended</div>
           </div>
           {PLAYERS.map((p) => (
             <div key={p} style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.6fr 0.6fr', gap: '6px', padding: '4px 0', fontSize: '13px' }}>
-              <span style={{ fontFamily: '"Special Elite", serif' }}>{p}</span>
+              <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{p}</span>
               <span style={{ textAlign: 'right', color: '#d4a574', fontWeight: 600 }}>
                 {results.matchPoints[p] >= 0 ? '+' : ''}{results.matchPoints[p]}
               </span>
@@ -3786,13 +3789,13 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
       )}
 
       {/* Snakes */}
-      <div style={{ paddingTop: '10px', borderTop: '1px dashed rgba(212, 165, 116, 0.2)' }}>
-        <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '2px', marginBottom: '6px' }}>
+      <div style={{ paddingTop: '10px', borderTop: '1px solid rgba(212, 165, 116, 0.2)' }}>
+        <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '0.8px', marginBottom: '6px' }}>
           SNAKES · ${SNAKE_VALUE} each
         </div>
         {PLAYERS.map((p) => (
           <div key={p} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: '12px' }}>
-            <span style={{ fontFamily: '"Special Elite", serif' }}>{p}</span>
+            <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{p}</span>
             <span style={{ opacity: 0.7 }}>
               {results.snakesByPlayer[p]?.count || 0} snake{(results.snakesByPlayer[p]?.count || 0) !== 1 ? 's' : ''}
             </span>
@@ -3803,13 +3806,13 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
             marginTop: '10px',
             padding: '16px 12px',
             background: 'rgba(196, 75, 75, 0.08)',
-            border: '2px dashed rgba(196, 75, 75, 0.5)',
-            borderRadius: '4px',
+            border: '2px solid rgba(196, 75, 75, 0.5)',
+            borderRadius: '10px',
             textAlign: 'center',
           }}>
             <div style={{
               fontSize: '10px',
-              letterSpacing: '4px',
+              letterSpacing: '1.5px',
               color: '#c44b4b',
               fontWeight: 700,
               marginBottom: '14px',
@@ -3821,7 +3824,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
                 <ShameSticker key={p} player={p} avatarSize={90} seed={`${round.id}-${results.snakePayment.totalSnakes}`} />
               ))}
             </div>
-            <div style={{ fontSize: '10px', opacity: 0.7, letterSpacing: '1px', fontStyle: 'italic' }}>
+            <div style={{ fontSize: '10px', opacity: 0.7, letterSpacing: '0.4px', fontStyle: 'italic' }}>
               {results.snakePayment.totalSnakes} snake{results.snakePayment.totalSnakes !== 1 ? 's' : ''} · ${results.snakePayment.amount} pot · finalizes when round ends
             </div>
           </div>
@@ -3832,10 +3835,10 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
             padding: '8px',
             background: 'rgba(244, 234, 213, 0.05)',
             border: '1px solid rgba(212, 165, 116, 0.3)',
-            borderRadius: '2px',
+            borderRadius: '14px',
             fontSize: '11px',
             textAlign: 'center',
-            letterSpacing: '1px',
+            letterSpacing: '0.4px',
           }}>
             🐍 <span style={{ color: '#d4a574', fontWeight: 700 }}>WASH</span> — everyone snaked on the last hole
             <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '2px' }}>
@@ -3849,13 +3852,13 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
             padding: '16px 12px',
             background: 'rgba(196, 75, 75, 0.12)',
             border: '2px solid rgba(196, 75, 75, 0.5)',
-            borderRadius: '4px',
+            borderRadius: '10px',
             textAlign: 'center',
           }}>
             {/* Shame label */}
             <div style={{
               fontSize: '10px',
-              letterSpacing: '4px',
+              letterSpacing: '1.5px',
               color: '#c44b4b',
               fontWeight: 700,
               marginBottom: '14px',
@@ -3871,11 +3874,11 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
             </div>
 
             {/* Payment line */}
-            <div style={{ fontSize: '13px', letterSpacing: '1px', color: '#f4ead5' }}>
+            <div style={{ fontSize: '13px', letterSpacing: '0.4px', color: '#f4ead5' }}>
               {results.snakePayment.losers.length > 1 ? 'SPLIT' : 'PAYS'}{' '}
               <span style={{ color: '#c44b4b', fontWeight: 700, fontSize: '22px' }}>${results.snakePayment.amount}</span>
             </div>
-            <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '4px', letterSpacing: '1px' }}>
+            <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '4px', letterSpacing: '0.4px' }}>
               {results.snakePayment.totalSnakes} snake{results.snakePayment.totalSnakes !== 1 ? 's' : ''} · {results.snakePayment.losers.length > 1 ? `last ${results.snakePayment.losers.length} snakers split the pot` : 'last snaker pays'}
             </div>
           </div>
@@ -3884,8 +3887,8 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
 
       {/* CTP */}
       {(round.type === 'cliffhangers' || (round.type === 'standard' && round.pars.includes(3))) && (
-        <div style={{ marginTop: '14px', paddingTop: '10px', borderTop: '1px dashed rgba(212, 165, 116, 0.2)' }}>
-          <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '2px', marginBottom: '6px' }}>
+        <div style={{ marginTop: '14px', paddingTop: '10px', borderTop: '1px solid rgba(212, 165, 116, 0.2)' }}>
+          <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '0.8px', marginBottom: '6px' }}>
             {round.type === 'cliffhangers'
               ? `CLOSEST TO PIN · $${CTP_VALUE}/hole from each player`
               : `CLOSEST TO PIN · PAR 3s · $${CTP_PAR3_VALUE}/hole from each player`}
@@ -3895,7 +3898,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
             const payout = Math.round(results.ctpPayouts?.[p] || 0);
             return (
               <div key={p} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: '12px' }}>
-                <span style={{ fontFamily: '"Special Elite", serif' }}>{p}</span>
+                <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{p}</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ opacity: 0.7 }}>{count} CTP</span>
                   <span style={{ color: payout >= 0 ? '#6b9e4e' : '#c44b4b', fontWeight: 700, minWidth: '40px', textAlign: 'right' }}>
@@ -4427,12 +4430,12 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
           background: 'transparent',
           border: '1px solid rgba(212, 165, 116, 0.3)',
           color: '#d4a574',
-          borderRadius: '2px',
+          borderRadius: '14px',
           display: 'flex',
           alignItems: 'center',
           gap: '4px',
           fontSize: '10px',
-          letterSpacing: '2px',
+          letterSpacing: '0.8px',
           marginBottom: '16px',
         }}
       >
@@ -4441,8 +4444,8 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
 
       <div style={{ textAlign: 'center', marginBottom: '24px' }}>
         <Trophy size={36} style={{ color: '#d4a574', marginBottom: '6px' }} />
-        <h2 style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '38px', margin: 0 }}>The Ledger</h2>
-        <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginTop: '4px' }}>
+        <h2 style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '38px', margin: 0 }}>The Ledger</h2>
+        <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginTop: '4px' }}>
           {TRIP.title.toUpperCase()}
         </div>
       </div>
@@ -4457,50 +4460,50 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
             border: `1px solid ${leader ? '#d4a574' : 'rgba(212, 165, 116, 0.25)'}`,
             padding: '14px',
             marginBottom: '10px',
-            borderRadius: '2px',
+            borderRadius: '14px',
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '26px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '26px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 {leader && <Crown size={18} style={{ color: '#d4a574' }} />}
                 <PlayerAvatar player={p} size={36} />
                 {lbName(p)}
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '9px', opacity: 0.5, letterSpacing: '2px' }}>TOTAL</div>
+                <div style={{ fontSize: '9px', opacity: 0.5, letterSpacing: '0.8px' }}>TOTAL</div>
                 <div style={{ fontSize: '24px', fontWeight: 700, color: t.total >= 0 ? '#6b9e4e' : '#c44b4b' }}>
                   {t.total >= 0 ? '+' : ''}${t.total}
                 </div>
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr', gap: '4px', fontSize: '10px' }}>
-              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '2px' }}>
-                <div style={{ opacity: 0.5, letterSpacing: '1px', marginBottom: '2px', fontSize: '8px' }}>STROKE</div>
+              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '14px' }}>
+                <div style={{ opacity: 0.5, letterSpacing: '0.4px', marginBottom: '2px', fontSize: '8px' }}>STROKE</div>
                 <div style={{ fontSize: '12px', fontWeight: 600, color: t.stroke >= 0 ? '#6b9e4e' : '#c44b4b' }}>
                   {t.stroke >= 0 ? '+' : ''}${t.stroke}
                 </div>
               </div>
-              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '2px' }}>
-                <div style={{ opacity: 0.5, letterSpacing: '1px', marginBottom: '2px', fontSize: '8px' }}>MATCH</div>
+              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '14px' }}>
+                <div style={{ opacity: 0.5, letterSpacing: '0.4px', marginBottom: '2px', fontSize: '8px' }}>MATCH</div>
                 <div style={{ fontSize: '12px', fontWeight: 600, color: (tripComplete ? t.match : t.matchPoints) >= 0 ? '#6b9e4e' : '#c44b4b' }}>
                   {tripComplete
                     ? `${t.match >= 0 ? '+' : ''}$${t.match}`
                     : `${t.matchPoints >= 0 ? '+' : ''}${t.matchPoints}p`}
                 </div>
               </div>
-              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '2px' }}>
-                <div style={{ opacity: 0.5, letterSpacing: '1px', marginBottom: '2px', fontSize: '8px' }}>🐍 SNK</div>
+              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '14px' }}>
+                <div style={{ opacity: 0.5, letterSpacing: '0.4px', marginBottom: '2px', fontSize: '8px' }}>🐍 SNK</div>
                 <div style={{ fontSize: '12px', fontWeight: 600, color: t.snake >= 0 ? '#6b9e4e' : '#c44b4b' }}>
                   {t.snake >= 0 ? '+' : ''}${t.snake}
                 </div>
               </div>
-              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '2px' }}>
-                <div style={{ opacity: 0.5, letterSpacing: '1px', marginBottom: '2px', fontSize: '8px' }}>⛳ CTP</div>
+              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '14px' }}>
+                <div style={{ opacity: 0.5, letterSpacing: '0.4px', marginBottom: '2px', fontSize: '8px' }}>⛳ CTP</div>
                 <div style={{ fontSize: '12px', fontWeight: 600, color: t.ctp >= 0 ? '#6b9e4e' : '#c44b4b' }}>
                   {t.ctp >= 0 ? '+' : ''}${t.ctp}
                 </div>
               </div>
-              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '2px' }}>
-                <div style={{ opacity: 0.5, letterSpacing: '1px', marginBottom: '2px', fontSize: '8px' }}>⚡ SIDE</div>
+              <div style={{ padding: '6px 4px', background: 'rgba(0,0,0,0.2)', borderRadius: '14px' }}>
+                <div style={{ opacity: 0.5, letterSpacing: '0.4px', marginBottom: '2px', fontSize: '8px' }}>⚡ SIDE</div>
                 <div style={{ fontSize: '12px', fontWeight: 600, color: t.side >= 0 ? '#6b9e4e' : '#c44b4b' }}>
                   {t.side >= 0 ? '+' : ''}${t.side}
                 </div>
@@ -4515,8 +4518,8 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
 
       {/* Per-round breakdown */}
       <div style={{ marginTop: '24px' }}>
-        <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginBottom: '10px', textAlign: 'center' }}>
-          ⟢ ROUND BY ROUND ⟢
+        <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '10px', textAlign: 'center' }}>
+          ROUND BY ROUND
         </div>
         {ROUNDS.map((r) => {
           const results = computeRoundResults(r, scores, snakes, ctp);
@@ -4528,9 +4531,9 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
               border: '1px solid rgba(212, 165, 116, 0.15)',
               padding: '10px 12px',
               marginBottom: '8px',
-              borderRadius: '2px',
+              borderRadius: '14px',
             }}>
-              <div style={{ fontFamily: '"Special Elite", serif', fontSize: '13px', marginBottom: '6px', color: '#d4a574' }}>
+              <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '13px', marginBottom: '6px', color: '#d4a574' }}>
                 {r.name}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px', fontSize: '11px' }}>
@@ -4578,18 +4581,18 @@ function Settlements({ debts, netDebts }) {
 
   return (
     <div style={{ marginTop: '24px' }}>
-      <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginBottom: '10px', textAlign: 'center' }}>
-        ⟢ SETTLEMENTS ⟢
+      <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '10px', textAlign: 'center' }}>
+        SETTLEMENTS
       </div>
 
       <div style={{
         background: 'rgba(107, 158, 78, 0.08)',
         border: '1px solid #6b9e4e',
         padding: '14px',
-        borderRadius: '2px',
+        borderRadius: '14px',
         marginBottom: '10px',
       }}>
-        <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#6b9e4e', marginBottom: '8px', fontWeight: 600 }}>
+        <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#6b9e4e', marginBottom: '8px', fontWeight: 600 }}>
           NET SETTLEMENT (WHO PAYS WHO)
         </div>
         {netList.length === 0 ? (
@@ -4599,14 +4602,14 @@ function Settlements({ debts, netDebts }) {
             <div key={i} style={{
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
               padding: '8px 4px',
-              borderBottom: i < netList.length - 1 ? '1px dashed rgba(107, 158, 78, 0.2)' : 'none',
+              borderBottom: i < netList.length - 1 ? '1px solid rgba(107, 158, 78, 0.2)' : 'none',
             }}>
               <div style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <PlayerAvatar player={d.from} size={24} />
-                <span style={{ fontFamily: '"Special Elite", serif', color: '#c44b4b' }}>{d.from}</span>
+                <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', color: '#c44b4b' }}>{d.from}</span>
                 <span style={{ opacity: 0.5, margin: '0 4px' }}>→</span>
                 <PlayerAvatar player={d.to} size={24} />
-                <span style={{ fontFamily: '"Special Elite", serif', color: '#6b9e4e' }}>{d.to}</span>
+                <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', color: '#6b9e4e' }}>{d.to}</span>
               </div>
               <div style={{ fontSize: '16px', fontWeight: 700, color: '#d4a574' }}>${d.amount}</div>
             </div>
@@ -4617,16 +4620,16 @@ function Settlements({ debts, netDebts }) {
       <details style={{
         background: 'rgba(244, 234, 213, 0.03)',
         border: '1px solid rgba(212, 165, 116, 0.2)',
-        borderRadius: '2px',
+        borderRadius: '14px',
         padding: '10px 14px',
       }}>
         <summary style={{
-          fontSize: '10px', letterSpacing: '2px', color: '#d4a574',
+          fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574',
           cursor: 'pointer', fontWeight: 600, listStyle: 'none',
         }}>
           ▸ SHOW RAW DEBTS ({rawList.length} transactions)
         </summary>
-        <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed rgba(212, 165, 116, 0.2)' }}>
+        <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(212, 165, 116, 0.2)' }}>
           {rawList.length === 0 ? (
             <div style={{ fontSize: '11px', opacity: 0.6, textAlign: 'center', padding: '8px' }}>No debts yet</div>
           ) : (
@@ -4636,9 +4639,9 @@ function Settlements({ debts, netDebts }) {
                 padding: '5px 0', fontSize: '11px', opacity: 0.8,
               }}>
                 <div>
-                  <span style={{ fontFamily: '"Special Elite", serif' }}>{d.from}</span>
+                  <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{d.from}</span>
                   <span style={{ opacity: 0.5, margin: '0 6px' }}>owes</span>
-                  <span style={{ fontFamily: '"Special Elite", serif' }}>{d.to}</span>
+                  <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{d.to}</span>
                 </div>
                 <div style={{ fontWeight: 600, color: '#d4a574' }}>${d.amount}</div>
               </div>
@@ -4950,7 +4953,7 @@ function YearCrestPlaceholder({ year, size = 100 }) {
       <text x="50" y="65" textAnchor="middle" fill="#f4ead5" fontSize="20" fontFamily="Georgia, serif" fontWeight="bold">{year}</text>
       {/* Decorative line */}
       <line x1="20" y1="72" x2="80" y2="72" stroke="#d4a574" strokeWidth="0.5" opacity="0.4" />
-      <text x="50" y="82" textAnchor="middle" fill="#d4a574" fontSize="4" fontFamily="Georgia, serif" letterSpacing="1.5">⟢ ARCHIVED ⟢</text>
+      <text x="50" y="82" textAnchor="middle" fill="#d4a574" fontSize="4" fontFamily="Georgia, serif" letterSpacing="1.5">ARCHIVED</text>
     </svg>
   );
 }
@@ -4964,13 +4967,13 @@ function FutureTripsView({ setView }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
         <button
           onClick={() => setView('home')}
-          style={{ padding: '8px 14px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.4)', borderRadius: '2px', color: '#d4a574', fontSize: '10px', letterSpacing: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}
+          style={{ padding: '8px 14px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.4)', borderRadius: '14px', color: '#d4a574', fontSize: '10px', letterSpacing: '0.8px', display: 'flex', alignItems: 'center', gap: '4px' }}
         >
           <ChevronLeft size={12} /> HOME
         </button>
         <div style={{ flex: 1, textAlign: 'center' }}>
-          <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#8fc06e', fontWeight: 700 }}>⟢ FUTURE TRIPS ⟢</div>
-          <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '24px', color: '#f4ead5', lineHeight: 1, marginTop: '2px' }}>
+          <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#8fc06e', fontWeight: 700 }}>FUTURE TRIPS</div>
+          <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '24px', color: '#f4ead5', lineHeight: 1, marginTop: '2px' }}>
             On the Horizon
           </div>
         </div>
@@ -4982,13 +4985,13 @@ function FutureTripsView({ setView }) {
       )}
 
       {upcoming.map((t) => (
-        <div key={t.id} style={{ marginBottom: '18px', padding: '16px 14px', background: 'rgba(244, 234, 213, 0.04)', border: '1px solid rgba(107, 158, 78, 0.5)', borderRadius: '2px' }}>
+        <div key={t.id} style={{ marginBottom: '18px', padding: '16px 14px', background: 'rgba(244, 234, 213, 0.04)', border: '1px solid rgba(107, 158, 78, 0.5)', borderRadius: '14px' }}>
           {t.logo && (
             <img src={t.logo} alt={t.title} style={{ width: '100%', maxWidth: '280px', display: 'block', margin: '0 auto 10px', filter: 'drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5))' }} />
           )}
           <div style={{ textAlign: 'center', marginBottom: '12px' }}>
-            <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '26px' }}>{t.name}</div>
-            <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginTop: '2px' }}>
+            <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '26px' }}>{t.name}</div>
+            <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginTop: '2px' }}>
               {t.annual.toUpperCase()} · {t.dates.toUpperCase()}
             </div>
             {t.location && <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '2px' }}>{t.location}</div>}
@@ -4996,10 +4999,10 @@ function FutureTripsView({ setView }) {
 
           {t.schedule && (
             <div style={{ marginBottom: '12px' }}>
-              <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#8fc06e', marginBottom: '6px', fontWeight: 700 }}>TENTATIVE SCHEDULE</div>
+              <div style={{ fontSize: '9px', letterSpacing: '1.2px', color: '#8fc06e', marginBottom: '6px', fontWeight: 700 }}>TENTATIVE SCHEDULE</div>
               {t.schedule.map((d) => (
-                <div key={d.day} style={{ display: 'grid', gridTemplateColumns: '82px 1fr', gap: '8px', padding: '6px 0', borderTop: '1px dashed rgba(212, 165, 116, 0.15)' }}>
-                  <div style={{ fontSize: '10px', letterSpacing: '1px', color: '#d4a574', fontWeight: 600 }}>{d.day.toUpperCase()}</div>
+                <div key={d.day} style={{ display: 'grid', gridTemplateColumns: '82px 1fr', gap: '8px', padding: '6px 0', borderTop: '1px solid rgba(212, 165, 116, 0.15)' }}>
+                  <div style={{ fontSize: '10px', letterSpacing: '0.4px', color: '#d4a574', fontWeight: 600 }}>{d.day.toUpperCase()}</div>
                   <div style={{ fontSize: '12px', lineHeight: 1.5 }}>
                     {d.items.map((it) => <div key={it}>{it}</div>)}
                   </div>
@@ -5010,7 +5013,7 @@ function FutureTripsView({ setView }) {
 
           {t.notes && (
             <div>
-              <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#8fc06e', marginBottom: '6px', fontWeight: 700 }}>NOTES</div>
+              <div style={{ fontSize: '9px', letterSpacing: '1.2px', color: '#8fc06e', marginBottom: '6px', fontWeight: 700 }}>NOTES</div>
               {t.notes.map((n) => (
                 <div key={n} style={{ fontSize: '11px', opacity: 0.8, lineHeight: 1.5 }}>· {n}</div>
               ))}
@@ -5038,10 +5041,10 @@ function PastTripsView({ setView, switchTrip }) {
             padding: '8px 14px',
             background: 'transparent',
             border: '1px solid rgba(212, 165, 116, 0.4)',
-            borderRadius: '2px',
+            borderRadius: '14px',
             color: '#d4a574',
             fontSize: '10px',
-            letterSpacing: '2px',
+            letterSpacing: '0.8px',
             display: 'flex',
             alignItems: 'center',
             gap: '4px',
@@ -5050,8 +5053,8 @@ function PastTripsView({ setView, switchTrip }) {
           <ChevronLeft size={12} /> HOME
         </button>
         <div style={{ flex: 1, textAlign: 'center' }}>
-          <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#c090d0', fontWeight: 700 }}>⟢ PAST TRIPS ⟢</div>
-          <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '24px', color: '#f4ead5', lineHeight: 1, marginTop: '2px' }}>
+          <div style={{ fontSize: '10px', letterSpacing: '1.2px', color: '#c090d0', fontWeight: 700 }}>PAST TRIPS</div>
+          <div style={{ fontFamily: '"Fraunces", Georgia, serif', letterSpacing: '-0.3px', fontSize: '24px', color: '#f4ead5', lineHeight: 1, marginTop: '2px' }}>
             The Archives
           </div>
         </div>
@@ -5060,7 +5063,7 @@ function PastTripsView({ setView, switchTrip }) {
 
       {/* Full scorecards for trips tracked in the app */}
       <div style={{ marginBottom: '18px' }}>
-        <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#d4a574', marginBottom: '8px', textAlign: 'center' }}>
+        <div style={{ fontSize: '9px', letterSpacing: '1.2px', color: '#d4a574', marginBottom: '8px', textAlign: 'center' }}>
           FULL SCORECARDS · TAP TO OPEN
         </div>
         {TRIPS.filter((t) => t.status === 'past').map((t) => (
@@ -5070,13 +5073,13 @@ function PastTripsView({ setView, switchTrip }) {
             style={{
               width: '100%', marginBottom: '6px', padding: '10px 12px',
               background: 'rgba(244, 234, 213, 0.04)', border: '1px solid rgba(212, 165, 116, 0.3)',
-              borderRadius: '2px', color: '#f4ead5', textAlign: 'left',
+              borderRadius: '14px', color: '#f4ead5', textAlign: 'left',
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             }}
           >
             <span>
-              <span style={{ fontFamily: '"Special Elite", serif', fontSize: '15px' }}>{t.name}</span>
-              <span style={{ fontSize: '9px', letterSpacing: '1.5px', color: '#d4a574', marginLeft: '8px' }}>{t.annual.toUpperCase()} · {t.dates.toUpperCase()}</span>
+              <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px' }}>{t.name}</span>
+              <span style={{ fontSize: '9px', letterSpacing: '0.6px', color: '#d4a574', marginLeft: '8px' }}>{t.annual.toUpperCase()} · {t.dates.toUpperCase()}</span>
             </span>
             <ChevronRight size={16} style={{ opacity: 0.5 }} />
           </button>
@@ -5097,7 +5100,7 @@ function PastTripsView({ setView, switchTrip }) {
               marginBottom: '14px',
               background: 'rgba(244, 234, 213, 0.04)',
               border: `1px solid ${expanded ? '#c090d0' : 'rgba(192, 144, 208, 0.3)'}`,
-              borderRadius: '4px',
+              borderRadius: '10px',
               overflow: 'hidden',
               transition: 'border-color 0.2s',
             }}
@@ -5137,10 +5140,10 @@ function PastTripsView({ setView, switchTrip }) {
               </div>
               {/* Info */}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#c090d0', marginBottom: '2px' }}>
+                <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#c090d0', marginBottom: '2px' }}>
                   {trip.annual}
                 </div>
-                <div style={{ fontFamily: '"Special Elite", serif', fontSize: '15px', marginBottom: '2px', lineHeight: 1.2 }}>
+                <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '15px', marginBottom: '2px', lineHeight: 1.2 }}>
                   {trip.name}
                 </div>
                 <div style={{ fontSize: '10px', opacity: 0.65, marginBottom: '6px' }}>
@@ -5148,7 +5151,7 @@ function PastTripsView({ setView, switchTrip }) {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px' }}>
                   <Trophy size={11} style={{ color: '#d4a574' }} />
-                  <span style={{ fontFamily: '"Special Elite", serif', color: '#d4a574', fontWeight: 600 }}>{trip.champion}</span>
+                  <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', color: '#d4a574', fontWeight: 600 }}>{trip.champion}</span>
                   {trip.championAmount != null && (
                     <span style={{ color: '#6b9e4e', fontWeight: 700, marginLeft: '4px' }}>
                       +${trip.championAmount}
@@ -5161,14 +5164,14 @@ function PastTripsView({ setView, switchTrip }) {
                   )}
                 </div>
               </div>
-              <div style={{ flexShrink: 0, color: '#c090d0', fontSize: '10px', letterSpacing: '1px' }}>
+              <div style={{ flexShrink: 0, color: '#c090d0', fontSize: '10px', letterSpacing: '0.4px' }}>
                 {expanded ? '▲' : '▼'}
               </div>
             </button>
 
             {/* Expanded detail */}
             {expanded && (
-              <div style={{ padding: '0 12px 14px', borderTop: '1px dashed rgba(192, 144, 208, 0.3)', paddingTop: '14px' }}>
+              <div style={{ padding: '0 12px 14px', borderTop: '1px solid rgba(192, 144, 208, 0.3)', paddingTop: '14px' }}>
                 {/* Hero logo display */}
                 {trip.logo && (
                   <div style={{ textAlign: 'center', marginBottom: '14px' }}>
@@ -5192,7 +5195,7 @@ function PastTripsView({ setView, switchTrip }) {
                     padding: '8px 10px',
                     background: 'rgba(196, 75, 75, 0.1)',
                     border: '1px solid rgba(196, 75, 75, 0.3)',
-                    borderRadius: '2px',
+                    borderRadius: '14px',
                     fontSize: '11px',
                     fontStyle: 'italic',
                     marginBottom: '12px',
@@ -5204,8 +5207,8 @@ function PastTripsView({ setView, switchTrip }) {
 
                 {/* Final standings */}
                 <div style={{ marginBottom: '14px' }}>
-                  <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '8px', fontWeight: 600 }}>
-                    ⟢ FINAL STANDINGS ⟢
+                  <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '8px', fontWeight: 600 }}>
+                    FINAL STANDINGS
                   </div>
                   {trip.standings.map((s) => (
                     <div key={s.player} style={{
@@ -5215,12 +5218,12 @@ function PastTripsView({ setView, switchTrip }) {
                       padding: '5px 0',
                       fontSize: '12px',
                       alignItems: 'center',
-                      borderBottom: '1px dashed rgba(212, 165, 116, 0.1)',
+                      borderBottom: '1px solid rgba(212, 165, 116, 0.1)',
                     }}>
                       <span style={{ color: s.place === 1 ? '#d4a574' : 'rgba(244, 234, 213, 0.5)', fontWeight: 700 }}>
                         {s.place === 1 ? '🏆' : `${s.place}.`}
                       </span>
-                      <span style={{ fontFamily: '"Special Elite", serif' }}>
+                      <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>
                         {s.player}
                         {s.asterisk && <span style={{ color: '#c44b4b', fontSize: '9px', marginLeft: '4px' }}>*</span>}
                       </span>
@@ -5233,10 +5236,10 @@ function PastTripsView({ setView, switchTrip }) {
                     </div>
                   ))}
                   {trip.standings[0].total !== 0 && (
-                    <div style={{ marginTop: '8px', padding: '8px', background: 'rgba(212, 165, 116, 0.08)', borderRadius: '2px' }}>
+                    <div style={{ marginTop: '8px', padding: '8px', background: 'rgba(212, 165, 116, 0.08)', borderRadius: '14px' }}>
                       {trip.standings.map((s) => (
                         <div key={s.player} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', padding: '2px 0' }}>
-                          <span style={{ fontFamily: '"Special Elite", serif' }}>{s.player}</span>
+                          <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{s.player}</span>
                           <span style={{ color: s.total >= 0 ? '#6b9e4e' : '#c44b4b', fontWeight: 700 }}>
                             {s.total >= 0 ? '+' : ''}${s.total}
                           </span>
@@ -5249,8 +5252,8 @@ function PastTripsView({ setView, switchTrip }) {
                 {/* Settlements */}
                 {trip.settlements && trip.settlements.length > 0 && (
                   <div style={{ marginBottom: '14px' }}>
-                    <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '6px', fontWeight: 600 }}>
-                      ⟢ SETTLEMENTS ⟢
+                    <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '6px', fontWeight: 600 }}>
+                      SETTLEMENTS
                     </div>
                     {trip.settlements.map((s, i) => (
                       <div key={i} style={{ fontSize: '11px', padding: '3px 0', opacity: 0.85 }}>
@@ -5258,9 +5261,9 @@ function PastTripsView({ setView, switchTrip }) {
                           <span style={{ fontStyle: 'italic', opacity: 0.75 }}>{s.note}</span>
                         ) : (
                           <>
-                            <span style={{ fontFamily: '"Special Elite", serif' }}>{s.from}</span>
+                            <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{s.from}</span>
                             <span style={{ opacity: 0.5, margin: '0 6px' }}>owes</span>
-                            <span style={{ fontFamily: '"Special Elite", serif' }}>{s.to}</span>
+                            <span style={{ fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{s.to}</span>
                             <span style={{ float: 'right', color: '#d4a574', fontWeight: 600 }}>${s.amount}</span>
                           </>
                         )}
@@ -5271,8 +5274,8 @@ function PastTripsView({ setView, switchTrip }) {
 
                 {/* Rounds */}
                 <div style={{ marginBottom: '14px' }}>
-                  <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', marginBottom: '8px', fontWeight: 600 }}>
-                    ⟢ ROUND BY ROUND ⟢
+                  <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', marginBottom: '8px', fontWeight: 600 }}>
+                    ROUND BY ROUND
                   </div>
                   {trip.rounds.map((r, i) => (
                     <div key={i} style={{
@@ -5280,12 +5283,12 @@ function PastTripsView({ setView, switchTrip }) {
                       padding: '10px',
                       background: 'rgba(0,0,0,0.2)',
                       border: '1px solid rgba(212, 165, 116, 0.15)',
-                      borderRadius: '2px',
+                      borderRadius: '14px',
                     }}>
-                      <div style={{ fontSize: '10px', color: '#d4a574', letterSpacing: '1px', marginBottom: '2px' }}>
+                      <div style={{ fontSize: '10px', color: '#d4a574', letterSpacing: '0.4px', marginBottom: '2px' }}>
                         {r.label}
                       </div>
-                      <div style={{ fontFamily: '"Special Elite", serif', fontSize: '13px', marginBottom: '4px' }}>
+                      <div style={{ fontFamily: 'inherit', letterSpacing: '-0.1px', fontSize: '13px', marginBottom: '4px' }}>
                         {r.course}
                       </div>
                       {r.match && (
@@ -5305,9 +5308,9 @@ function PastTripsView({ setView, switchTrip }) {
                             alignItems: 'center',
                             padding: '3px 0',
                             fontSize: '11px',
-                            borderBottom: '1px dashed rgba(212, 165, 116, 0.08)',
+                            borderBottom: '1px solid rgba(212, 165, 116, 0.08)',
                           }}>
-                            <span style={{ flex: 1, fontFamily: '"Special Elite", serif' }}>{s.player}</span>
+                            <span style={{ flex: 1, fontFamily: 'inherit', letterSpacing: '-0.1px' }}>{s.player}</span>
                             {s.dnf ? (
                               <span style={{ fontSize: '10px', opacity: 0.55, fontStyle: 'italic' }}>{s.dnf}</span>
                             ) : (
@@ -5319,7 +5322,7 @@ function PastTripsView({ setView, switchTrip }) {
                                   </span>
                                 )}
                                 {s.matchResult && (
-                                  <span style={{ marginLeft: '6px', fontSize: '9px', color: '#6b9e4e', fontWeight: 700, letterSpacing: '1px' }}>
+                                  <span style={{ marginLeft: '6px', fontSize: '9px', color: '#6b9e4e', fontWeight: 700, letterSpacing: '0.4px' }}>
                                     ✓{s.matchResult.toUpperCase()}
                                   </span>
                                 )}
@@ -5345,8 +5348,8 @@ function PastTripsView({ setView, switchTrip }) {
                 {/* Rules */}
                 {trip.rules && trip.rules.length > 0 && (
                   <details style={{ marginBottom: '14px' }}>
-                    <summary style={{ fontSize: '10px', letterSpacing: '2px', color: '#d4a574', cursor: 'pointer', padding: '4px 0', fontWeight: 600 }}>
-                      ⟢ THE RULES ⟢
+                    <summary style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#d4a574', cursor: 'pointer', padding: '4px 0', fontWeight: 600 }}>
+                      THE RULES
                     </summary>
                     <div style={{ paddingTop: '6px' }}>
                       {trip.rules.map((rule, i) => (
@@ -5364,14 +5367,14 @@ function PastTripsView({ setView, switchTrip }) {
                     padding: '10px',
                     background: 'rgba(192, 144, 208, 0.06)',
                     border: '1px solid rgba(192, 144, 208, 0.3)',
-                    borderRadius: '2px',
+                    borderRadius: '14px',
                   }}>
-                    <div style={{ fontSize: '10px', letterSpacing: '2px', color: '#c090d0', marginBottom: '8px', fontWeight: 700 }}>
+                    <div style={{ fontSize: '10px', letterSpacing: '0.8px', color: '#c090d0', marginBottom: '8px', fontWeight: 700 }}>
                       ⚡ HIGHLIGHTS ⚡
                     </div>
                     {trip.highlights.map((h, i) => (
                       <div key={i} style={{ fontSize: '11px', padding: '4px 0', lineHeight: 1.4 }}>
-                        ⟢ <span style={{ opacity: 0.9 }}>{h}</span>
+                        <span style={{ opacity: 0.9 }}>{h}</span>
                       </div>
                     ))}
                   </div>
