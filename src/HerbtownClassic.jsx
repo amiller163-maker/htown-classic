@@ -791,7 +791,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
 
 // ============= PLEDGE TRACKER =============
 // The pledge is graded hole by hole; the home screen shows his report card and the
-// brothers rule on the final verdict (passed → invited to future trips).
+// brothers vote pass / blackball after every round; the rounds decide the final verdict.
 // ============= PLEDGE: HOLE-BY-HOLE REVIEW =============
 // pledge/holes/<roundId>/<holeIdx>/<criterionId> = 'pass' | 'fail'
 // The shot clock and the "picked up" button fill in their items automatically
@@ -903,20 +903,93 @@ function PledgeHoleCard({ round, holeIdx }) {
   );
 }
 
+// ---- Round votes: pledge/votes/<roundId>/<voter> = 'pass' | 'blackball'
+// Every brother (not the pledge) votes once the round is finished. Majority decides the round;
+// once every round has a verdict, the rounds decide the pledge.
+const pledgeVoters = () => PLAYERS.filter((p) => p !== TRIP.pledge);
+function roundVerdict(roundId) {
+  const votes = EXTRAS.pledge?.votes?.[roundId] || {};
+  const voters = pledgeVoters();
+  const need = Math.floor(voters.length / 2) + 1;
+  const pass = voters.filter((v) => votes[v] === 'pass').length;
+  const ball = voters.filter((v) => votes[v] === 'blackball').length;
+  const verdict = pass >= need ? 'pass' : ball >= need ? 'blackball' : null;
+  return { votes, pass, ball, verdict, cast: pass + ball, need };
+}
+function pledgeStatus() {
+  const results = ROUNDS.map((r) => roundVerdict(r.id).verdict);
+  const passed = results.filter((v) => v === 'pass').length;
+  const balled = results.filter((v) => v === 'blackball').length;
+  const done = results.every(Boolean);
+  const need = Math.floor(ROUNDS.length / 2) + 1; // e.g. 4 of 6 rounds
+  // Clinched either way as soon as it's mathematically decided
+  const status = passed >= need ? 'passed' : balled >= need ? 'failed' : !done ? 'pending' : passed > balled ? 'passed' : balled > passed ? 'failed' : 'hung';
+  return { passed, balled, done, status, decided: passed + balled, need };
+}
+const roundFinished = (round, scores) => !!EXTRAS.locks?.[round.id] || getRoundProgress(round, scores) === (round.holes || 18);
+
+function PledgeVoteCard({ round, scores }) {
+  if (!TRIP.pledge) return null;
+  const player = TRIP.pledge;
+  const finished = roundFinished(round, scores);
+  const { votes, pass, ball, verdict, cast } = roundVerdict(round.id);
+  const voters = pledgeVoters();
+  const vote = (voter, v) => {
+    if (!finished) return;
+    if (votes[voter] === v) { EXTRAS.patch('pledge', ['votes', round.id, voter], null); return; }
+    const word = v === 'pass' ? 'PASS' : 'BLACKBALL';
+    if (confirm(voter + ': vote ' + word + ' on ' + player + ' for ' + round.name + '?')) EXTRAS.patch('pledge', ['votes', round.id, voter], v);
+  };
+  const border = verdict === 'pass' ? '#6b9e4e' : verdict === 'blackball' ? '#c44b4b' : 'rgba(192, 144, 208, 0.6)';
+
+  return (
+    <div style={{ marginTop: '12px', padding: '12px', border: '1px solid ' + border, background: 'rgba(192, 144, 208, 0.07)', borderRadius: '14px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+        <PlayerAvatar player={player} size={28} />
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#c090d0', fontWeight: 700 }}>PLEDGE VOTE · {round.name.toUpperCase()}</div>
+          <div style={{ fontSize: '12px', opacity: 0.8 }}>
+            {!finished ? 'Opens after the last hole' : verdict === 'pass' ? '✓ He survives this round' : verdict === 'blackball' ? '⚫ Blackballed this round' : cast + ' of ' + voters.length + ' votes in'}
+          </div>
+        </div>
+        {finished && <div style={{ fontSize: '11px', fontWeight: 700 }}><span style={{ color: '#6b9e4e' }}>{pass}</span> – <span style={{ color: '#c44b4b' }}>{ball}</span></div>}
+      </div>
+      {voters.map((v) => (
+        <div key={v} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 0', borderTop: '1px solid rgba(192, 144, 208, 0.15)', opacity: finished ? 1 : 0.4 }}>
+          <PlayerAvatar player={v} size={22} />
+          <span style={{ flex: 1, fontSize: '13px' }}>{v}</span>
+          {['pass', 'blackball'].map((choice) => {
+            const on = votes[v] === choice;
+            const col = choice === 'pass' ? '#6b9e4e' : '#c44b4b';
+            return (
+              <button
+                key={choice}
+                onClick={() => vote(v, choice)}
+                disabled={!finished}
+                style={{
+                  padding: '6px 10px', borderRadius: '10px', fontSize: '10px', letterSpacing: '0.4px', fontWeight: 700,
+                  background: on ? col : 'transparent', border: '1px solid ' + col + '99', color: on ? '#0a1f0f' : col,
+                }}
+              >{choice === 'pass' ? 'PASS' : 'BLACKBALL'}</button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function PledgeTracker({ player, pledge, savePledge }) {
-  const verdict = pledge?.verdict || 'pending';
   const tally = pledgeTally();
   const overall = pledgeGrade(tally.pass, tally.fail);
-  const save = (next) => savePledge({ ...pledge, ...next });
-  const rule = (v) => {
-    const label = v === 'passed' ? `welcome ${player} into Herbtown` : v === 'failed' ? `blackball ${player}` : 'reopen the pledge';
-    if (confirm(`Are you sure you want to ${label}?`)) save({ verdict: v });
-  };
+  const st = pledgeStatus();
+  const verdict = st.status;
 
   const verdictStyle = {
     pending: { color: '#c090d0', label: 'PLEDGING' },
     passed: { color: '#6b9e4e', label: 'BROTHER · PASSED' },
     failed: { color: '#c44b4b', label: 'BLACKBALLED' },
+    hung: { color: '#d4a574', label: 'HUNG JURY' },
   }[verdict];
 
   return (
@@ -986,21 +1059,44 @@ function PledgeTracker({ player, pledge, savePledge }) {
         </>
       )}
 
-      <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
-        {verdict === 'pending' ? (
-          <>
-            <button onClick={() => rule('passed')} style={{ flex: 1, padding: '8px', background: 'transparent', border: '1px solid #6b9e4e', color: '#6b9e4e', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.6px', fontWeight: 700 }}>
-              PASS HIM
-            </button>
-            <button onClick={() => rule('failed')} style={{ flex: 1, padding: '8px', background: 'transparent', border: '1px solid #c44b4b', color: '#c44b4b', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.6px', fontWeight: 700 }}>
-              BLACKBALL
-            </button>
-          </>
-        ) : (
-          <button onClick={() => rule('pending')} style={{ flex: 1, padding: '6px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: 'rgba(212, 165, 116, 0.7)', borderRadius: '14px', fontSize: '9px', letterSpacing: '0.6px' }}>
-            REOPEN PLEDGE
-          </button>
-        )}
+      <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid rgba(192, 144, 208, 0.25)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '6px' }}>
+          <span style={{ fontSize: '9px', letterSpacing: '0.8px', color: '#c090d0', fontWeight: 700 }}>ROUND VOTES</span>
+          <span style={{ fontSize: '11px' }}>
+            <b style={{ color: '#6b9e4e' }}>{st.passed} pass</b> · <b style={{ color: '#c44b4b' }}>{st.balled} blackball</b>
+            <span style={{ opacity: 0.5 }}> · {ROUNDS.length - st.decided} to go</span>
+          </span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${ROUNDS.length}, 1fr)`, gap: '4px' }}>
+          {ROUNDS.map((rd) => {
+            const v = roundVerdict(rd.id).verdict;
+            return (
+              <div key={rd.id} title={rd.name} style={{
+                textAlign: 'center', padding: '6px 0', borderRadius: '10px', fontSize: '12px', fontWeight: 700,
+                background: v === 'pass' ? 'rgba(107, 158, 78, 0.3)' : v === 'blackball' ? 'rgba(196, 75, 75, 0.35)' : 'rgba(0,0,0,0.25)',
+                color: v === 'pass' ? '#8fc06e' : v === 'blackball' ? '#e07a5f' : 'rgba(244,234,213,0.35)',
+              }}>
+                {v === 'pass' ? '✓' : v === 'blackball' ? '⚫' : '·'}
+                <div style={{ fontSize: '8px', fontWeight: 400, opacity: 0.7 }}>{rd.day.split(' ')[0].slice(0, 3)}</div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ marginTop: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', marginBottom: '4px' }}>
+            <span style={{ opacity: 0.75 }}>Road to Herbtown</span>
+            <span style={{ fontWeight: 700, color: st.passed >= st.need ? '#6b9e4e' : '#f4ead5' }}>{Math.min(st.passed, st.need)} / {st.need} rounds passed</span>
+          </div>
+          <div style={{ height: '8px', borderRadius: '4px', background: 'rgba(244,234,213,0.1)', overflow: 'hidden', display: 'flex' }}>
+            <div style={{ width: (Math.min(st.passed, st.need) / st.need) * 100 + '%', background: '#6b9e4e' }} />
+          </div>
+          <div style={{ fontSize: '9px', opacity: 0.55, textAlign: 'center', marginTop: '6px', fontStyle: 'italic' }}>
+            {verdict === 'passed' ? "He's in. Welcome to Herbtown."
+              : verdict === 'failed' ? 'Blackballed in ' + st.balled + ' rounds. Thanks for coming.'
+              : verdict === 'hung' ? 'Split down the middle. Brothers decide over drinks.'
+              : 'Frosty, Herby & Carlos vote after every round · ' + st.need + ' passes gets him in, ' + st.need + ' blackballs sends him home'}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -1684,6 +1780,8 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
       {TRIP.swingTimer && <SwingTimer round={round} currentHole={currentHole} />}
 
       {ghinEnabled() && <GhinCard round={round} scores={scores} />}
+
+      {TRIP.pledge && <PledgeVoteCard round={round} scores={scores} />}
 
       <RoundSummary
         round={round}
