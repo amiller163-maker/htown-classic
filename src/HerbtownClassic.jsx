@@ -1,19 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Trophy, ChevronLeft, ChevronRight, RotateCcw, Check, Flag, Crown, Grid3x3, X, Lock, Unlock } from 'lucide-react';
-import { initializeApp } from 'firebase/app';
-import { getDatabase, ref, onValue, set as fbSet, remove as fbRemove } from 'firebase/database';
-
-// ============= FIREBASE SETUP =============
-// Replace these values with your Firebase config (see DEPLOY.md for instructions)
-const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-};
-
-const firebaseApp = initializeApp(firebaseConfig);
-const db = getDatabase(firebaseApp);
+import { subscribe, write } from './store';
+import { TRIPS, DEFAULT_TRIP_ID } from './trips';
 
 // ============= CONFIG =============
 // Rolph the Golfin' Dolphin variants — randomly picked among qualifying flavors
@@ -42,7 +30,68 @@ const pickRolphVariant = (seed) => {
   return ROLPH_VARIANTS[Math.abs(h) % ROLPH_VARIANTS.length];
 };
 
-const PLAYERS = ['Frosty', 'Herby', 'Carlos'];
+// ============= ACTIVE TRIP =============
+// The app shows one trip at a time. These module-level values are swapped by
+// activateTrip() before each render, so every component reads the active trip.
+let TRIP = TRIPS.find((t) => t.id === DEFAULT_TRIP_ID) || TRIPS[0];
+let PLAYERS = TRIP.players;
+let ROUNDS = TRIP.rounds;
+let RULES = TRIP.rules;
+let SNAKE_VALUE = 3;
+let MATCH_POINT_VALUE = 4;
+let CTP_VALUE = 3; // every hole on a par-3 course (Cliffhangers)
+let CTP_PAR3_VALUE = 5; // par 3s in standard rounds
+let PREDICTION_VALUE = 20;
+
+function activateTrip(trip) {
+  TRIP = trip;
+  PLAYERS = trip.players;
+  ROUNDS = trip.rounds;
+  RULES = trip.rules;
+  SNAKE_VALUE = RULES.snakeValue ?? 3;
+  MATCH_POINT_VALUE = RULES.matchPointValue ?? 4;
+  CTP_VALUE = RULES.cliffCtpValue ?? RULES.ctpValue ?? 3;
+  CTP_PAR3_VALUE = RULES.ctpValue ?? 5;
+  PREDICTION_VALUE = RULES.predictionValue ?? 20;
+}
+activateTrip(TRIP);
+
+// { Frosty: 0, Herby: 0, ... } for the active trip's players
+const zeroMap = () => Object.fromEntries(PLAYERS.map((p) => [p, 0]));
+
+// Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
+let EXTRAS = { ou: {}, swings: {}, locks: {}, patch: () => {} };
+
+// ============= MARSH OVER/UNDER =============
+// Every hole, the other players can take the over or under on the pledge making double bogey
+// (gross). Over = triple or worse, under = bogey or better, double bogey exactly = push.
+// Each pick is a bet against the pledge himself.
+const ouConfig = () => TRIP.marshOU || null;
+const ouBettors = () => (ouConfig() ? PLAYERS.filter((p) => p !== ouConfig().player) : []);
+function ouOutcome(round, h, roundScores) {
+  const cfg = ouConfig();
+  if (!cfg) return null;
+  const gross = parseInt(roundScores?.[h]?.[cfg.player], 10);
+  if (isNaN(gross)) return null;
+  const line = (round.pars[h] || 4) + cfg.overPar;
+  return gross > line ? 'over' : gross < line ? 'under' : 'push';
+}
+function computeOUDebts(round, scores) {
+  const cfg = ouConfig();
+  if (!cfg) return [];
+  const picks = EXTRAS.ou?.[round.id] || {};
+  const debts = [];
+  Object.keys(picks).forEach((h) => {
+    const outcome = ouOutcome(round, Number(h), scores[round.id]);
+    if (!outcome || outcome === 'push') return;
+    Object.entries(picks[h] || {}).forEach(([bettor, pick]) => {
+      if (!PLAYERS.includes(bettor) || bettor === cfg.player) return;
+      if (pick === outcome) debts.push({ from: cfg.player, to: bettor, amount: cfg.value });
+      else debts.push({ from: bettor, to: cfg.player, amount: cfg.value });
+    });
+  });
+  return debts;
+}
 
 // Josh Larson prize tiers based on hot-streak length (pars or better in a row)
 const LARSON_TIERS = [
@@ -111,117 +160,7 @@ const PLAYER_QUOTES = {
     "Get me my calf sleeve and blue light glasses because I am getting fucked here.",
   ],
 };
-const SNAKE_VALUE = 3;
-const MATCH_POINT_VALUE = 4;
-const CTP_VALUE = 3; // $3 per hole per player on Cliffhangers
-const CTP_PAR3_VALUE = 5; // $5 per hole per player on par-3s in standard rounds
 
-// Stroke play payouts per round (net to each place)
-// 1st: +$70 ($40 from 3rd + $30 from 2nd)
-// 2nd: $0 (-$30 to 1st, +$30 from 3rd)
-// 3rd: -$70 (-$40 to 1st, -$30 to 2nd)
-const STROKE_PAYOUT = { 1: 70, 2: 0, 3: -70 };
-
-const ROUNDS = [
-  {
-    id: 'cliffhangers',
-    name: 'Cliffhangers',
-    day: 'Thursday 2PM',
-    holes: 18,
-    type: 'cliffhangers',
-    tees: { Frosty: 'Back', Herby: 'Back', Carlos: 'Back' },
-    strokes: { Frosty: 0, Herby: 0, Carlos: 0 },
-    pars: [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-    handicapIndex: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
-    yardages: {
-      Back: [65, 83, 115, 157, 77, 94, 97, 117, 116, 102, 72, 142, 136, 155, 125, 90, 91, 76],
-    },
-  },
-  {
-    id: 'buffalo_fri',
-    name: 'Buffalo Ridge',
-    day: 'Friday 7AM',
-    holes: 18,
-    type: 'standard',
-    tees: { Frosty: 'Black/Blue', Herby: 'Black/Blue', Carlos: 'Blue/White' },
-    strokes: { Frosty: 0, Herby: 7.5, Carlos: 4 },
-    pars: [5, 4, 4, 3, 4, 4, 3, 5, 3, 4, 3, 4, 4, 5, 4, 4, 3, 5],
-    handicapIndex: [5, 1, 9, 17, 7, 13, 11, 3, 15, 12, 18, 4, 8, 2, 14, 10, 16, 6],
-    forwardTeeHoles: [2, 4, 5, 7, 8, 12, 13, 14, 16, 18],
-    yardages: {
-      Black: [578, 471, 405, 195, 449, 353, 245, 524, 198, 377, 158, 477, 462, 615, 366, 425, 165, 573],
-      Blue:  [547, 458, 385, 177, 418, 328, 224, 505, 179, 356, 148, 454, 435, 576, 348, 379, 151, 548],
-      White: [497, 390, 333, 139, 369, 294, 195, 456, 143, 318, 122, 418, 401, 537, 309, 326, 124, 510],
-    },
-  },
-  {
-    id: 'ozarks_fri',
-    name: 'Ozarks National',
-    day: 'Friday 1:20PM',
-    holes: 18,
-    type: 'standard',
-    tees: { Frosty: 'Black/Blue', Herby: 'Black/Blue', Carlos: 'Blue/White' },
-    strokes: { Frosty: 0, Herby: 7, Carlos: 3.5 },
-    pars: [5, 3, 4, 4, 4, 3, 5, 3, 5, 4, 5, 3, 4, 4, 4, 4, 3, 4],
-    handicapIndex: [8, 18, 14, 2, 10, 12, 6, 16, 4, 13, 9, 11, 3, 5, 15, 1, 17, 7],
-    forwardTeeHoles: [2, 4, 6, 9, 10, 12, 13, 14, 18],
-    yardages: {
-      Black: [517, 167, 345, 446, 352, 216, 543, 178, 597, 469, 531, 254, 480, 450, 407, 481, 144, 459],
-      Blue:  [495, 157, 322, 433, 306, 186, 513, 153, 549, 399, 516, 213, 462, 440, 379, 428, 134, 425],
-      White: [449, 129, 286, 388, 248, 166, 442, 134, 516, 391, 501, 175, 442, 410, 331, 380, 114, 401],
-    },
-  },
-  {
-    id: 'ozarks_sat',
-    name: 'Ozarks National',
-    day: 'Saturday 7:40AM',
-    holes: 18,
-    type: 'standard',
-    tees: { Frosty: 'Black/Blue', Herby: 'Blue/White', Carlos: 'Blue/White' },
-    strokes: { Frosty: 0, Herby: 3.5, Carlos: 3.5 },
-    pars: [5, 3, 4, 4, 4, 3, 5, 3, 5, 4, 5, 3, 4, 4, 4, 4, 3, 4],
-    handicapIndex: [8, 18, 14, 2, 10, 12, 6, 16, 4, 13, 9, 11, 3, 5, 15, 1, 17, 7],
-    forwardTeeHoles: [2, 4, 6, 9, 10, 12, 13, 14, 18],
-    yardages: {
-      Black: [517, 167, 345, 446, 352, 216, 543, 178, 597, 469, 531, 254, 480, 450, 407, 481, 144, 459],
-      Blue:  [495, 157, 322, 433, 306, 186, 513, 153, 549, 399, 516, 213, 462, 440, 379, 428, 134, 425],
-      White: [449, 129, 286, 388, 248, 166, 442, 134, 516, 391, 501, 175, 442, 410, 331, 380, 114, 401],
-    },
-  },
-  {
-    id: 'buffalo_sat',
-    name: 'Buffalo Ridge',
-    day: 'Saturday 2:20PM',
-    holes: 18,
-    type: 'standard',
-    tees: { Frosty: 'Black/Blue', Herby: 'Blue/White', Carlos: 'Blue/White' },
-    strokes: { Frosty: 0, Herby: 4, Carlos: 4 },
-    pars: [5, 4, 4, 3, 4, 4, 3, 5, 3, 4, 3, 4, 4, 5, 4, 4, 3, 5],
-    handicapIndex: [5, 1, 9, 17, 7, 13, 11, 3, 15, 12, 18, 4, 8, 2, 14, 10, 16, 6],
-    forwardTeeHoles: [2, 4, 5, 7, 8, 12, 13, 14, 16, 18],
-    yardages: {
-      Black: [578, 471, 405, 195, 449, 353, 245, 524, 198, 377, 158, 477, 462, 615, 366, 425, 165, 573],
-      Blue:  [547, 458, 385, 177, 418, 328, 224, 505, 179, 356, 148, 454, 435, 576, 348, 379, 151, 548],
-      White: [497, 390, 333, 139, 369, 294, 195, 456, 143, 318, 122, 418, 401, 537, 309, 326, 124, 510],
-    },
-  },
-  {
-    id: 'paynes',
-    name: 'Paynes Valley',
-    day: 'Sunday 8AM',
-    holes: 18,
-    has19thHole: true,
-    type: 'standard',
-    tees: { Frosty: 'Blue', Herby: 'White', Carlos: 'White' },
-    strokes: { Frosty: 0, Herby: 2, Carlos: 2 },
-    pars: [4, 3, 4, 5, 3, 4, 4, 5, 4, 3, 4, 4, 5, 4, 4, 3, 4, 5],
-    handicapIndex: [3, 7, 17, 11, 9, 13, 15, 5, 1, 16, 12, 18, 2, 10, 4, 14, 8, 6],
-    yardages: {
-      Blue:  [452, 237, 304, 521, 169, 433, 350, 545, 405, 161, 405, 322, 566, 396, 418, 204, 458, 530],
-      White: [393, 197, 278, 484, 142, 405, 315, 455, 372, 140, 374, 282, 493, 353, 376, 171, 424, 479],
-    },
-  },
-];
 
 // Tee color mapping for visual indicator
 const TEE_COLORS = {
@@ -232,6 +171,11 @@ const TEE_COLORS = {
   'Black': { bg: '#1a1a1a', border: '#1a1a1a', text: '#f4ead5' },
   'Back': { bg: '#5a3a1a', border: '#5a3a1a', text: '#f4ead5' },
   'Front': { bg: '#c9a876', border: '#9a7a4a', text: '#1a1a1a' },
+  'Silver': { bg: '#a8adb3', border: '#d4d8dc', text: '#1a1a1a' },
+  'Gold': { bg: '#c9a227', border: '#e0c060', text: '#1a1a1a' },
+  'Green': { bg: '#2f6b3a', border: '#2f6b3a', text: '#f4ead5' },
+  'Black/Silver': { bg: '#1a1a1a', border: '#a8adb3', text: '#f4ead5' },
+  'Silver/Gold': { bg: '#a8adb3', border: '#c9a227', text: '#1a1a1a' },
   'N/A': { bg: 'transparent', border: 'rgba(212, 165, 116, 0.3)', text: '#d4a574' },
 };
 
@@ -242,8 +186,10 @@ const resolveTeeForHole = (teeString, holeIdx, round) => {
   if (!teeString.includes('/')) return teeString; // not a combo
   const [back, forward] = teeString.split('/');
   const holeNumber = holeIdx + 1;
-  const isForward = round?.forwardTeeHoles?.includes(holeNumber);
-  return isForward ? forward : back;
+  // Per-combo hole lists (e.g. Streamsong 'Black/Silver' vs 'Silver/Gold'), else the round-wide list
+  const forwardHoles = round?.comboForwardHoles?.[teeString] ?? round?.forwardTeeHoles;
+  if (!forwardHoles) return teeString; // split unknown — show the combo, no yardage
+  return forwardHoles.includes(holeNumber) ? forward : back;
 };
 
 // ============= HELPERS =============
@@ -280,54 +226,6 @@ const generateTeams = (roundId) => {
   return segments;
 };
 
-// Rank players by net score: 1 = best, 3 = worst, handles ties
-const rankStrokes = (netStrokes) => {
-  const entries = Object.entries(netStrokes);
-  if (entries.length < PLAYERS.length) return {};
-  const sorted = [...entries].sort((a, b) => a[1] - b[1]);
-  const ranks = {};
-  sorted.forEach(([p], i) => { ranks[p] = i + 1; });
-  // Handle ties: if 1st = 2nd, they split 1st+2nd place winnings → but per rules, simpler to treat tied as same rank
-  // With $70/$0/-$70 structure, a tie between 1st and 2nd means both get $35 from 3rd; 3rd still pays $70 total
-  return ranks;
-};
-
-const computeStrokePayouts = (netStrokes) => {
-  const payouts = { Frosty: 0, Herby: 0, Carlos: 0 };
-  const entries = Object.entries(netStrokes);
-  if (entries.length < PLAYERS.length) return payouts;
-
-  const sorted = [...entries].sort((a, b) => a[1] - b[1]);
-  const [p1, v1] = sorted[0];
-  const [p2, v2] = sorted[1];
-  const [p3, v3] = sorted[2];
-
-  // Three-way tie → no money changes hands
-  if (v1 === v2 && v2 === v3) return payouts;
-
-  // 1st and 2nd tied (both lower than 3rd): split $70 from 3rd = $35 each
-  if (v1 === v2 && v2 < v3) {
-    payouts[p1] = 35;
-    payouts[p2] = 35;
-    payouts[p3] = -70;
-    return payouts;
-  }
-
-  // 2nd and 3rd tied (both higher than 1st): each pays $35 to 1st
-  if (v2 === v3 && v1 < v2) {
-    payouts[p1] = 70;
-    payouts[p2] = -35;
-    payouts[p3] = -35;
-    return payouts;
-  }
-
-  // Clean 1/2/3 ordering
-  payouts[p1] = 70;
-  payouts[p2] = 0;
-  payouts[p3] = -70;
-  return payouts;
-};
-
 // ============= STYLES =============
 const styles = {
   wrapper: {
@@ -340,6 +238,14 @@ const styles = {
 
 // ============= MAIN APP =============
 export default function HerbtownClassic() {
+  const [tripId, setTripId] = useState(() => {
+    const saved = typeof localStorage !== 'undefined' && localStorage.getItem('herbtown-trip');
+    return TRIPS.some((t) => t.id === saved) ? saved : DEFAULT_TRIP_ID;
+  });
+  const trip = TRIPS.find((t) => t.id === tripId) || TRIPS[0];
+  activateTrip(trip); // module-level PLAYERS / ROUNDS / RULES for every component below
+  useEffect(() => { document.title = trip.title; }, [trip.id]);
+
   const [loading, setLoading] = useState(true);
   const [roundIdx, setRoundIdx] = useState(0);
   const [scores, setScores] = useState({});
@@ -348,95 +254,90 @@ export default function HerbtownClassic() {
   const [sideBets, setSideBets] = useState({});
   const [locks, setLocks] = useState({});
   const [predictions, setPredictions] = useState({});
+  const [pledge, setPledge] = useState({});
+  const [ou, setOu] = useState({});
+  const [swings, setSwings] = useState({});
   const [view, setView] = useState('home');
 
-  const loadData = useCallback(() => {
-    const scoresRef = ref(db, 'scores');
-    const snakesRef = ref(db, 'snakes');
-    const ctpRef = ref(db, 'ctp');
-    const sideBetsRef = ref(db, 'sideBets');
-    const locksRef = ref(db, 'locks');
-    const predictionsRef = ref(db, 'predictions');
+  // Database path for this trip (Big Cedar lives at the root, newer trips under trips/<id>)
+  const dbPath = (key) => (trip.dbPrefix ? `${trip.dbPrefix}/${key}` : key);
 
-    const unsubScores = onValue(scoresRef, (snap) => {
-      setScores(snap.val() || {});
-      setLoading(false);
-    }, (err) => {
-      console.error('Firebase scores error:', err);
-      setLoading(false);
-    });
-    const unsubSnakes = onValue(snakesRef, (snap) => setSnakes(snap.val() || {}));
-    const unsubCtp = onValue(ctpRef, (snap) => setCtp(snap.val() || {}));
-    const unsubSideBets = onValue(sideBetsRef, (snap) => setSideBets(snap.val() || {}));
-    const unsubLocks = onValue(locksRef, (snap) => setLocks(snap.val() || {}));
-    const unsubPredictions = onValue(predictionsRef, (snap) => setPredictions(snap.val() || {}));
-
-    return () => { unsubScores(); unsubSnakes(); unsubCtp(); unsubSideBets(); unsubLocks(); unsubPredictions(); };
-  }, []);
+  const switchTrip = (id) => {
+    if (id === tripId) return;
+    localStorage.setItem('herbtown-trip', id);
+    setLoading(true);
+    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({});
+    setRoundIdx(0);
+    setView('home');
+    setTripId(id);
+  };
 
   useEffect(() => {
-    const cleanup = loadData();
-    return cleanup;
-  }, [loadData]);
+    const onErr = (err) => { console.error('Database error:', err); setLoading(false); };
+    const unsubs = [
+      subscribe(dbPath('scores'), (v) => { setScores(v || {}); setLoading(false); }, onErr),
+      subscribe(dbPath('snakes'), (v) => setSnakes(v || {})),
+      subscribe(dbPath('ctp'), (v) => setCtp(v || {})),
+      subscribe(dbPath('sideBets'), (v) => setSideBets(v || {})),
+      subscribe(dbPath('locks'), (v) => setLocks(v || {})),
+      subscribe(dbPath('predictions'), (v) => setPredictions(v || {})),
+      subscribe(dbPath('pledge'), (v) => setPledge(v || {})),
+      subscribe(dbPath('ou'), (v) => setOu(v || {})),
+      subscribe(dbPath('swings'), (v) => setSwings(v || {})),
+    ];
+    return () => unsubs.forEach((u) => u());
+  }, [tripId]);
 
-  const saveScores = async (newScores) => {
-    setScores(newScores);
-    try {
-      if (Object.keys(newScores).length === 0) await fbRemove(ref(db, 'scores'));
-      else await fbSet(ref(db, 'scores'), newScores);
-    } catch (e) { console.error('save scores:', e); }
+  // Whole-collection saves (used for resets and locks)
+  const saveWhole = (key, setter) => async (value) => {
+    setter(value);
+    try { await write(dbPath(key), value); } catch (e) { console.error(`save ${key}:`, e); }
   };
-  const saveSnakes = async (newSnakes) => {
-    setSnakes(newSnakes);
-    try {
-      if (Object.keys(newSnakes).length === 0) await fbRemove(ref(db, 'snakes'));
-      else await fbSet(ref(db, 'snakes'), newSnakes);
-    } catch (e) { console.error('save snakes:', e); }
-  };
-  const saveCtp = async (newCtp) => {
-    setCtp(newCtp);
-    try {
-      if (Object.keys(newCtp).length === 0) await fbRemove(ref(db, 'ctp'));
-      else await fbSet(ref(db, 'ctp'), newCtp);
-    } catch (e) { console.error('save ctp:', e); }
-  };
-  const saveSideBets = async (newSideBets) => {
-    setSideBets(newSideBets);
-    try {
-      if (Object.keys(newSideBets).length === 0) await fbRemove(ref(db, 'sideBets'));
-      else await fbSet(ref(db, 'sideBets'), newSideBets);
-    } catch (e) { console.error('save sideBets:', e); }
-  };
-  const saveLocks = async (newLocks) => {
-    setLocks(newLocks);
-    try {
-      if (Object.keys(newLocks).length === 0) await fbRemove(ref(db, 'locks'));
-      else await fbSet(ref(db, 'locks'), newLocks);
-    } catch (e) { console.error('save locks:', e); }
-  };
-  const savePredictions = async (newPredictions) => {
-    setPredictions(newPredictions);
-    try {
-      if (Object.keys(newPredictions).length === 0) await fbRemove(ref(db, 'predictions'));
-      else await fbSet(ref(db, 'predictions'), newPredictions);
-    } catch (e) { console.error('save predictions:', e); }
+  const saveScores = saveWhole('scores', setScores);
+  const saveSnakes = saveWhole('snakes', setSnakes);
+  const saveCtp = saveWhole('ctp', setCtp);
+  const saveSideBets = saveWhole('sideBets', setSideBets);
+  const saveLocks = saveWhole('locks', setLocks);
+  const savePredictions = saveWhole('predictions', setPredictions);
+  const savePledge = saveWhole('pledge', setPledge);
+
+  // Write one value deep inside a collection (e.g. scores/<round>/<hole>/<player>) so two
+  // phones entering scores at once never overwrite each other's holes.
+  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings };
+  const patch = async (key, parts, value) => {
+    const setIn = (obj, [head, ...rest]) => {
+      const base = Array.isArray(obj) ? Object.assign({}, obj) : { ...(obj || {}) };
+      if (rest.length === 0) {
+        if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) delete base[head];
+        else base[head] = value;
+      } else {
+        base[head] = setIn(base[head], rest);
+      }
+      return base;
+    };
+    setters[key]((prev) => setIn(prev, parts.map(String)));
+    try { await write(dbPath([key, ...parts].join('/')), value); } catch (e) { console.error(`patch ${key}:`, e); }
   };
 
   const resetAll = async () => {
-    const pw = prompt('Enter password to reset ALL scores:');
+    const pw = prompt(`Enter password to reset ALL scores for ${trip.name}:`);
     if (pw == null) return;
     if (pw !== '1869') {
       alert('Wrong password. Reset cancelled.');
       return;
     }
-    if (!confirm('Password accepted. Reset ALL scores, snakes, side bets, predictions, and locks? This cannot be undone.')) return;
+    if (!confirm(`Password accepted. Reset ALL ${trip.name} scores, snakes, side bets, predictions, and locks? This cannot be undone.`)) return;
     await saveScores({});
     await saveSnakes({});
     await saveCtp({});
     await saveSideBets({});
     await saveLocks({});
     await savePredictions({});
+    await write(dbPath('ou'), null);
+    await write(dbPath('swings'), null);
   };
+
+  EXTRAS = { ou, swings, locks, patch };
 
   if (loading) {
     return (
@@ -479,10 +380,15 @@ export default function HerbtownClassic() {
           locks={locks}
           predictions={predictions}
           resetAll={resetAll}
+          trip={trip}
+          switchTrip={switchTrip}
+          pledge={pledge}
+          savePledge={savePledge}
         />
       )}
-      {view === 'round' && (
+      {view === 'round' && currentRound && (
         <RoundView
+          key={currentRound.id}
           round={currentRound}
           roundIdx={roundIdx}
           scores={scores}
@@ -497,6 +403,7 @@ export default function HerbtownClassic() {
           saveSideBets={saveSideBets}
           saveLocks={saveLocks}
           savePredictions={savePredictions}
+          patch={patch}
           setView={setView}
           setRoundIdx={setRoundIdx}
         />
@@ -512,17 +419,18 @@ export default function HerbtownClassic() {
           setView={setView}
         />
       )}
-      {view === 'pastTrips' && <PastTripsView setView={setView} />}
+      {view === 'pastTrips' && <PastTripsView setView={setView} switchTrip={switchTrip} />}
     </div>
   );
 }
 
 // ============= LOGO =============
 function HerbtownLogo() {
+  if (!TRIP.logo) return null;
   return (
     <img
-      src="/herbtown_logo.png"
-      alt="The 3rd Annual Herbtown Classic"
+      src={TRIP.logo}
+      alt={TRIP.title}
       style={{
         width: '100%',
         maxWidth: '360px',
@@ -535,14 +443,52 @@ function HerbtownLogo() {
 }
 
 // ============= HOME VIEW =============
-function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, predictions, resetAll }) {
+// Trip picker pills across the top of the home screen
+function TripSwitcher({ switchTrip }) {
+  return (
+    <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '14px' }}>
+      {TRIPS.map((t) => {
+        const active = t.id === TRIP.id;
+        return (
+          <button
+            key={t.id}
+            onClick={() => switchTrip(t.id)}
+            style={{
+              padding: '6px 12px',
+              background: active ? '#d4a574' : 'transparent',
+              border: `1px solid ${active ? '#d4a574' : 'rgba(212, 165, 116, 0.35)'}`,
+              color: active ? '#0a1f0f' : '#d4a574',
+              borderRadius: '999px',
+              fontSize: '10px',
+              letterSpacing: '1.5px',
+              fontWeight: active ? 700 : 500,
+            }}
+          >
+            {t.name.toUpperCase()} <span style={{ opacity: 0.65 }}>· {t.annual.toUpperCase()}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, predictions, resetAll, trip, switchTrip, pledge, savePledge }) {
   const tripComplete = ROUNDS.every((r) => !!locks?.[r.id]);
 
   return (
     <div className="fade-in safe-top" style={{ paddingLeft: '18px', paddingRight: '18px', paddingBottom: '100px', maxWidth: '500px', margin: '0 auto' }}>
+      <TripSwitcher switchTrip={switchTrip} />
       {/* Header - Logo */}
       <div style={{ textAlign: 'center', marginBottom: '20px', paddingTop: '8px' }}>
         <HerbtownLogo />
+        {trip.id !== 'bigcedar_2026' && (
+          <div style={{ marginTop: '6px' }}>
+            <div style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '26px', color: '#f4ead5' }}>{trip.name}</div>
+            <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574' }}>
+              {trip.annual.toUpperCase()} · {trip.dates.toUpperCase()}
+            </div>
+          </div>
+        )}
         <div style={{ marginTop: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '10px', opacity: 0.6 }}>
           {tripComplete ? (
             <>
@@ -576,15 +522,15 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             Until Next Year
           </div>
           <div style={{ fontFamily: '"Special Elite", serif', fontSize: '14px', color: '#f4ead5', marginBottom: '16px', fontStyle: 'italic', opacity: 0.9 }}>
-            See you in 2027, gents.
+            {trip.wrap?.signoff || 'See you next time, gents.'}
           </div>
           <div style={{ fontSize: '10px', opacity: 0.7, lineHeight: 1.5, marginBottom: '14px' }}>
-            6 rounds · 3 courses · 1 gator<br/>
+            {trip.wrap?.line}<br/>
             All scores locked & archived for posterity
           </div>
 
-          {/* Next year preview */}
-          <div style={{
+          {/* Next year preview (Big Cedar wrap-up) */}
+          {trip.id === 'bigcedar_2026' && <div style={{
             marginTop: '8px',
             padding: '14px 10px',
             background: 'rgba(0, 0, 0, 0.25)',
@@ -608,7 +554,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             <div style={{ fontSize: '11px', opacity: 0.85, marginTop: '8px', fontStyle: 'italic', color: '#d4a574' }}>
               Cabot Cape Breton · June 3-6, 2027
             </div>
-          </div>
+          </div>}
 
           <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '14px', letterSpacing: '1px' }}>
             All rounds remain viewable below ↓
@@ -633,6 +579,9 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
         }
         return null;
       })()}
+
+      {/* Pledge watch */}
+      {trip.pledge && <PledgeTracker player={trip.pledge} pledge={pledge} savePledge={savePledge} />}
 
       {/* Trip Standings */}
       <TripStandings scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />
@@ -786,6 +735,132 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
   );
 }
 
+// ============= PLEDGE TRACKER =============
+// A rookie's tasks for the trip. Anyone can add tasks and mark them done or failed;
+// the brothers rule on the final verdict (passed → invited to future trips).
+function PledgeTracker({ player, pledge, savePledge }) {
+  const [draft, setDraft] = useState('');
+  const tasks = Object.entries(pledge?.tasks || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+  const verdict = pledge?.verdict || 'pending';
+  const done = tasks.filter(([, t]) => t.status === 'done').length;
+  const failed = tasks.filter(([, t]) => t.status === 'failed').length;
+
+  const save = (next) => savePledge({ ...pledge, ...next });
+  const setTask = (id, value) => {
+    const nextTasks = { ...(pledge?.tasks || {}) };
+    if (value == null) delete nextTasks[id];
+    else nextTasks[id] = value;
+    save({ tasks: nextTasks });
+  };
+  const addTask = () => {
+    const text = draft.trim();
+    if (!text) return;
+    setTask(Date.now().toString(), { text, status: 'pending' });
+    setDraft('');
+  };
+  const rule = (v) => {
+    const label = v === 'passed' ? `welcome ${player} into Herbtown` : v === 'failed' ? `blackball ${player}` : 'reopen the pledge';
+    if (confirm(`Are you sure you want to ${label}?`)) save({ verdict: v });
+  };
+
+  const verdictStyle = {
+    pending: { color: '#c090d0', label: 'PLEDGING' },
+    passed: { color: '#6b9e4e', label: 'BROTHER · PASSED' },
+    failed: { color: '#c44b4b', label: 'BLACKBALLED' },
+  }[verdict];
+
+  return (
+    <div style={{
+      marginBottom: '16px',
+      padding: '14px',
+      background: 'rgba(192, 144, 208, 0.07)',
+      border: `1px solid ${verdictStyle.color}`,
+      borderRadius: '2px',
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <PlayerAvatar player={player} size={30} showBorder />
+          <div>
+            <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#c090d0', fontWeight: 700 }}>PLEDGE WATCH</div>
+            <div style={{ fontFamily: '"Special Elite", serif', fontSize: '16px' }}>{player}</div>
+          </div>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <div style={{ fontSize: '10px', letterSpacing: '2px', color: verdictStyle.color, fontWeight: 700 }}>{verdictStyle.label}</div>
+          <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '2px' }}>{done} done · {failed} failed · {tasks.length - done - failed} open</div>
+        </div>
+      </div>
+
+      {tasks.length === 0 && (
+        <div style={{ fontSize: '11px', opacity: 0.6, fontStyle: 'italic', textAlign: 'center', padding: '4px 0 8px' }}>
+          No pledge tasks yet. Add them below.
+        </div>
+      )}
+      {tasks.map(([id, t]) => (
+        <div key={id} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 0', borderTop: '1px dashed rgba(192, 144, 208, 0.2)' }}>
+          <div style={{
+            flex: 1, fontSize: '12px',
+            textDecoration: t.status === 'failed' ? 'line-through' : 'none',
+            color: t.status === 'done' ? '#6b9e4e' : t.status === 'failed' ? '#c44b4b' : '#f4ead5',
+          }}>
+            {t.status === 'done' ? '✓ ' : t.status === 'failed' ? '✗ ' : '○ '}{t.text}
+          </div>
+          {['done', 'failed'].map((st) => (
+            <button
+              key={st}
+              onClick={() => setTask(id, { ...t, status: t.status === st ? 'pending' : st })}
+              style={{
+                width: '28px', height: '24px', fontSize: '11px', borderRadius: '2px',
+                background: t.status === st ? (st === 'done' ? '#6b9e4e' : '#c44b4b') : 'transparent',
+                border: `1px solid ${st === 'done' ? 'rgba(107, 158, 78, 0.6)' : 'rgba(196, 75, 75, 0.6)'}`,
+                color: t.status === st ? '#0a1f0f' : (st === 'done' ? '#6b9e4e' : '#c44b4b'),
+              }}
+            >{st === 'done' ? '✓' : '✗'}</button>
+          ))}
+          <button
+            onClick={() => confirm(`Delete "${t.text}"?`) && setTask(id, null)}
+            style={{ background: 'transparent', border: 'none', color: 'rgba(244, 234, 213, 0.35)', fontSize: '11px' }}
+          >🗑</button>
+        </div>
+      ))}
+
+      <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && addTask()}
+          placeholder="Add a pledge task…"
+          style={{
+            flex: 1, padding: '8px', fontSize: '12px', borderRadius: '2px',
+            background: '#0a1f0f', border: '1px solid rgba(192, 144, 208, 0.4)', color: '#f4ead5',
+          }}
+        />
+        <button
+          onClick={addTask}
+          style={{ padding: '8px 12px', background: 'rgba(192, 144, 208, 0.2)', border: '1px solid #c090d0', color: '#c090d0', borderRadius: '2px', fontSize: '10px', letterSpacing: '1px', fontWeight: 700 }}
+        >ADD</button>
+      </div>
+
+      <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
+        {verdict === 'pending' ? (
+          <>
+            <button onClick={() => rule('passed')} style={{ flex: 1, padding: '8px', background: 'transparent', border: '1px solid #6b9e4e', color: '#6b9e4e', borderRadius: '2px', fontSize: '10px', letterSpacing: '1.5px', fontWeight: 700 }}>
+              PASS HIM
+            </button>
+            <button onClick={() => rule('failed')} style={{ flex: 1, padding: '8px', background: 'transparent', border: '1px solid #c44b4b', color: '#c44b4b', borderRadius: '2px', fontSize: '10px', letterSpacing: '1.5px', fontWeight: 700 }}>
+              BLACKBALL
+            </button>
+          </>
+        ) : (
+          <button onClick={() => rule('pending')} style={{ flex: 1, padding: '6px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: 'rgba(212, 165, 116, 0.7)', borderRadius: '2px', fontSize: '9px', letterSpacing: '1.5px' }}>
+            REOPEN PLEDGE
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function getRoundProgress(round, scores) {
   const roundScores = scores[round.id] || {};
   let completed = 0;
@@ -887,7 +962,7 @@ function LiveTracker({ scores, setRoundIdx, setView }) {
       </div>
 
       {/* Per-player running line */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', fontSize: '10px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${PLAYERS.length}, 1fr)`, gap: '8px', fontSize: '10px' }}>
         {PLAYERS.map((p) => {
           const score = running[p];
           const par = parThrough(p);
@@ -932,7 +1007,7 @@ function TripStandings({ scores, snakes, ctp, sideBets, locks, predictions }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: '0.9fr 0.5fr 0.5fr 0.4fr 0.4fr 0.45fr 0.7fr', gap: '4px', fontSize: '9px', opacity: 0.55, letterSpacing: '1px', marginBottom: '6px', padding: '0 2px' }}>
         <div>PLAYER</div>
-        <div style={{ textAlign: 'center' }}>STROKE</div>
+        <div style={{ textAlign: 'center' }}>{RULES.strokeFormat === 'nassau' ? 'NASSAU' : 'STROKE'}</div>
         <div style={{ textAlign: 'center' }}>MATCH</div>
         <div style={{ textAlign: 'center' }}>🐍</div>
         <div style={{ textAlign: 'center' }}>⛳</div>
@@ -948,7 +1023,7 @@ function TripStandings({ scores, snakes, ctp, sideBets, locks, predictions }) {
             gridTemplateColumns: '0.9fr 0.5fr 0.5fr 0.4fr 0.4fr 0.45fr 0.7fr',
             gap: '4px',
             padding: '9px 2px',
-            borderBottom: idx < 2 ? '1px dashed rgba(212, 165, 116, 0.15)' : 'none',
+            borderBottom: idx < PLAYERS.length - 1 ? '1px dashed rgba(212, 165, 116, 0.15)' : 'none',
             alignItems: 'center',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -1005,42 +1080,12 @@ function computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions) {
       totals[p].matchPoints += r.matchPoints[p] || 0;
     });
 
-    // Pairwise from stroke play (treat 1st->3rd pays $40, 2nd->3rd swaps $30)
-    // Simpler: for each pair, subtract the difference between their stroke payouts divided proportionally
-    // Actually easier — use the computed payouts to derive who pays whom pairwise:
-    addStrokeDebts(debts, r.strokePayouts);
-    // Match play: per-hole we know winners. Aggregated at trip level as net totals per player.
-    // Only flow into pairwise debts once trip complete (so settlements wait for end-of-trip)
-    if (tripComplete) addMatchDebts(debts, r.matchDetails);
-    // Snakes: last holders split the pot owed to non-holders
-    if (r.snakePayment.losers && r.snakePayment.losers.length > 0 && r.snakePayment.amount > 0 && !r.snakePayment.wash) {
-      const losers = r.snakePayment.losers;
-      const nonLosers = PLAYERS.filter((p) => !losers.includes(p));
-      if (nonLosers.length > 0) {
-        const perLoser = r.snakePayment.amount / losers.length;
-        const perRecipient = perLoser / nonLosers.length;
-        losers.forEach((loser) => {
-          nonLosers.forEach((winner) => {
-            debts[loser][winner] += perRecipient;
-          });
-        });
-      }
-    }
-    // CTP debts: iterate per-hole, use $3 on cliffhangers or $5 on par-3s of standard rounds
-    const roundCtp = (ctp || {})[round.id] || {};
-    Object.entries(roundCtp).forEach(([holeIdxStr, winner]) => {
-      if (!PLAYERS.includes(winner)) return;
-      const holeIdx = parseInt(holeIdxStr, 10);
-      const par = round.pars[holeIdx] || 4;
-      let value = 0;
-      if (round.type === 'cliffhangers') value = CTP_VALUE;
-      else if (round.type === 'standard' && par === 3) value = CTP_PAR3_VALUE;
-      if (value === 0) return;
-      PLAYERS.forEach((loser) => {
-        if (loser === winner) return;
-        debts[loser][winner] += value;
-      });
-    });
+    const addDebts = (list) => list.forEach(({ from, to, amount }) => { debts[from][to] += amount; });
+    addDebts(r.strokeDebts);
+    // Match play money only flows into settlements once the entire trip is locked
+    if (tripComplete) addDebts(r.matchDetails);
+    addDebts(r.snakeDebts);
+    addDebts(r.ctpDebts);
 
     // Predictions: settles when round is fully scored. Closest gross wins, $20 from each loser.
     const pred = computeRoundPrediction(round, scores, predictions);
@@ -1087,6 +1132,15 @@ function computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions) {
     });
   });
 
+  // Marsh over/under picks (side action)
+  ROUNDS.forEach((round) => {
+    computeOUDebts(round, scores).forEach(({ from, to, amount }) => {
+      debts[from][to] += amount;
+      totals[from].side -= amount;
+      totals[to].side += amount;
+    });
+  });
+
   PLAYERS.forEach((p) => {
     totals[p].total = totals[p].stroke + totals[p].match + totals[p].snake + totals[p].ctp + totals[p].side + totals[p].prediction;
     totals[p].stroke = Math.round(totals[p].stroke);
@@ -1118,53 +1172,8 @@ function computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions) {
   return { totals, debts, netDebts, tripComplete };
 }
 
-// Helper: stroke payouts can be derived pairwise
-// With $70/$0/-$70 (or variant for ties), the 1st place "receives" from 2nd and 3rd.
-// We approximate pairwise from the amounts: distribute each player's payout proportionally.
-function addStrokeDebts(debts, strokePayouts) {
-  // Standard case: 1st gets +70 ($40 from 3rd, $30 from 2nd)
-  //                2nd gets  0 (−$30 to 1st, +$30 from 3rd) — effectively 3rd pays 2nd $30, 2nd pays 1st $30
-  //                3rd gets -70 (pays $40 to 1st, $30 to 2nd)
-  // Tie 1-2: split $35 each from 3rd (3rd pays each $35, total $70)
-  // Tie 2-3: each pays $35 to 1st
-  const entries = Object.entries(strokePayouts).sort((a, b) => b[1] - a[1]);
-  const [p1, v1] = entries[0];
-  const [p2, v2] = entries[1];
-  const [p3, v3] = entries[2];
-
-  if (v1 === 0 && v2 === 0 && v3 === 0) return; // no data
-
-  if (v1 === 70 && v2 === 0 && v3 === -70) {
-    debts[p3][p1] += 40;
-    debts[p2][p1] += 30;
-    debts[p3][p2] += 30;
-  } else if (v1 === 35 && v2 === 35 && v3 === -70) {
-    debts[p3][p1] += 35;
-    debts[p3][p2] += 35;
-  } else if (v1 === 70 && v2 === -35 && v3 === -35) {
-    debts[p2][p1] += 35;
-    debts[p3][p1] += 35;
-  }
-}
-
-// Match play is zero-sum per hole. matchDetails contains per-hole winners.
-function addMatchDebts(debts, matchDetails) {
-  if (!matchDetails) return;
-  matchDetails.forEach((h) => {
-    // h = { winner: 'solo'|'team'|null, soloPlayer, teamPlayers }
-    if (!h.winner) return;
-    if (h.winner === 'solo') {
-      // solo wins $8: $4 from each team member
-      h.teamPlayers.forEach((p) => { debts[p][h.soloPlayer] += MATCH_POINT_VALUE; });
-    } else if (h.winner === 'team') {
-      // team wins $4 each from solo ($8 total from solo)
-      h.teamPlayers.forEach((p) => { debts[h.soloPlayer][p] += MATCH_POINT_VALUE; });
-    }
-  });
-}
-
 // ============= ROUND VIEW =============
-function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, predictions, saveScores, saveSnakes, saveCtp, saveSideBets, saveLocks, savePredictions, setView, setRoundIdx }) {
+function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, predictions, saveScores, saveSnakes, saveCtp, saveSideBets, saveLocks, savePredictions, patch, setView, setRoundIdx }) {
   const [currentHole, setCurrentHole] = useState(0);
   const [showSideBetModal, setShowSideBetModal] = useState(false);
   const [showScorecard, setShowScorecard] = useState(false);
@@ -1195,8 +1204,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
 
   const submitPredictions = (preds) => {
     if (isLocked) return;
-    const newPreds = { ...predictions, [round.id]: preds };
-    savePredictions(newPreds);
+    patch('predictions', [round.id], preds);
   };
 
   // Round is complete when all holes have all 3 player scores
@@ -1233,118 +1241,55 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
 
   const setHoleScore = (holeIdx, player, value) => {
     if (isLocked) return;
-    const newScores = { ...scores };
-    if (!newScores[round.id]) newScores[round.id] = {};
-    if (!newScores[round.id][holeIdx]) newScores[round.id][holeIdx] = {};
-    newScores[round.id][holeIdx][player] = value;
-    saveScores(newScores);
+    patch('scores', [round.id, holeIdx, player], value);
   };
 
   const toggleSnake = (holeIdx, player) => {
     if (isLocked) return;
-    const newSnakes = { ...snakes };
-    if (!newSnakes[round.id]) newSnakes[round.id] = {};
     // Normalize current value to array (handles legacy string entries)
-    const current = newSnakes[round.id][holeIdx];
+    const current = snakes[round.id]?.[holeIdx];
     let arr = Array.isArray(current) ? [...current] : (current ? [current] : []);
-    if (arr.includes(player)) {
-      arr = arr.filter((p) => p !== player);
-    } else {
-      arr.push(player);
-    }
-    if (arr.length === 0) {
-      delete newSnakes[round.id][holeIdx];
-    } else {
-      newSnakes[round.id][holeIdx] = arr;
-    }
-    saveSnakes(newSnakes);
+    arr = arr.includes(player) ? arr.filter((p) => p !== player) : [...arr, player];
+    patch('snakes', [round.id, holeIdx], arr);
   };
 
   const setCtpWinner = (holeIdx, player) => {
     if (isLocked) return;
-    const newCtp = { ...ctp };
-    if (!newCtp[round.id]) newCtp[round.id] = {};
-    if (newCtp[round.id][holeIdx] === player) {
-      delete newCtp[round.id][holeIdx];
-    } else {
-      newCtp[round.id][holeIdx] = player;
-    }
-    saveCtp(newCtp);
+    patch('ctp', [round.id, holeIdx], ctp[round.id]?.[holeIdx] === player ? null : player);
   };
 
   const clearHole = (holeIdx) => {
     if (isLocked) return;
     if (!confirm(`Clear all scores for hole ${holeIdx + 1}? (Snakes, CTP, and side bets on this hole will also be cleared.)`)) return;
-    // Clear scores
-    const newScores = { ...scores };
-    if (newScores[round.id]?.[holeIdx]) {
-      const rc = { ...newScores[round.id] };
-      delete rc[holeIdx];
-      newScores[round.id] = rc;
-    }
-    saveScores(newScores);
-    // Clear snake
-    const newSnakes = { ...snakes };
-    if (newSnakes[round.id]?.[holeIdx]) {
-      const rs = { ...newSnakes[round.id] };
-      delete rs[holeIdx];
-      newSnakes[round.id] = rs;
-    }
-    saveSnakes(newSnakes);
-    // Clear CTP
-    const newCtp = { ...ctp };
-    if (newCtp[round.id]?.[holeIdx]) {
-      const rct = { ...newCtp[round.id] };
-      delete rct[holeIdx];
-      newCtp[round.id] = rct;
-    }
-    saveCtp(newCtp);
-    // Clear side bets
-    const newSB = { ...sideBets };
-    if (newSB[round.id]?.[holeIdx]) {
-      const rsb = { ...newSB[round.id] };
-      delete rsb[holeIdx];
-      newSB[round.id] = rsb;
-    }
-    saveSideBets(newSB);
+    ['scores', 'snakes', 'ctp', 'sideBets', 'ou'].forEach((key) => patch(key, [round.id, holeIdx], null));
   };
 
   const addSideBet = (holeIdx, bet) => {
     if (isLocked) return;
     // bet = { player1, player2, amount, winner: null }
-    const newSB = { ...sideBets };
-    if (!newSB[round.id]) newSB[round.id] = {};
-    if (!newSB[round.id][holeIdx]) newSB[round.id][holeIdx] = [];
     const betWithId = { ...bet, id: Date.now().toString() };
-    newSB[round.id][holeIdx] = [...newSB[round.id][holeIdx], betWithId];
-    saveSideBets(newSB);
+    const existing = sideBets[round.id]?.[holeIdx] || [];
+    patch('sideBets', [round.id, holeIdx], [...existing, betWithId]);
   };
 
   const setSideBetWinner = (holeIdx, betId, winner) => {
     if (isLocked) return;
-    const newSB = { ...sideBets };
-    if (!newSB[round.id]?.[holeIdx]) return;
-    newSB[round.id][holeIdx] = newSB[round.id][holeIdx].map((b) =>
+    const existing = sideBets[round.id]?.[holeIdx];
+    if (!existing) return;
+    patch('sideBets', [round.id, holeIdx], existing.map((b) =>
       b.id === betId ? { ...b, winner: b.winner === winner ? null : winner } : b
-    );
-    saveSideBets(newSB);
+    ));
   };
 
   const removeSideBet = (holeIdx, betId) => {
     if (isLocked) return;
-    const newSB = { ...sideBets };
-    if (!newSB[round.id]?.[holeIdx]) return;
-    newSB[round.id][holeIdx] = newSB[round.id][holeIdx].filter((b) => b.id !== betId);
-    if (newSB[round.id][holeIdx].length === 0) {
-      const rsb = { ...newSB[round.id] };
-      delete rsb[holeIdx];
-      newSB[round.id] = rsb;
-    }
-    saveSideBets(newSB);
+    const existing = sideBets[round.id]?.[holeIdx];
+    if (!existing) return;
+    patch('sideBets', [round.id, holeIdx], existing.filter((b) => b.id !== betId));
   };
 
   const results = computeRoundResults(round, scores, snakes, ctp);
-  const teams = round.type === 'standard' ? generateTeams(round.id) : null;
+  const teams = round.type === 'standard' && RULES.matchFormat === '2v1' ? generateTeams(round.id) : null;
 
   return (
     <div className="fade-in safe-top" style={{ paddingLeft: '14px', paddingRight: '14px', paddingBottom: '120px', maxWidth: '500px', margin: '0 auto' }}>
@@ -1391,7 +1336,14 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
         <h2 style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '28px', margin: 0, color: '#f4ead5' }}>
           {round.name}
         </h2>
-        {round.type === 'standard' && teams && (
+        {round.type === 'standard' && RULES.matchFormat === '2v2' && round.teams && (
+          <div style={{ fontSize: '11px', marginTop: '6px', letterSpacing: '1px' }}>
+            <span style={{ color: '#d4a574' }}>{round.teams[0].join(' + ')}</span>
+            <span style={{ opacity: 0.5 }}> vs </span>
+            <span style={{ color: '#d4a574' }}>{round.teams[1].join(' + ')}</span>
+          </div>
+        )}
+        {round.type === 'standard' && RULES.matchFormat === '2v1' && teams && (
           <div style={{ fontSize: '10px', marginTop: '6px', opacity: 0.55, letterSpacing: '1px' }}>
             Solo rotation: {teams[0]} → {teams[1]} → {teams[2]}
           </div>
@@ -1584,6 +1536,8 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
         })()}
       </div>
 
+      {TRIP.swingTimer && <SwingTimer round={round} currentHole={currentHole} />}
+
       <RoundSummary
         round={round}
         results={results}
@@ -1706,8 +1660,21 @@ function TeeBadge({ tee, size = 'sm' }) {
 }
 
 // Circular player headshot sticker
+const PLAYER_PHOTOS = ['frosty', 'herby', 'carlos'];
 function PlayerAvatar({ player, size = 24, showBorder = false }) {
   if (!player || !PLAYERS.includes(player)) return null;
+  if (!PLAYER_PHOTOS.includes(player.toLowerCase())) {
+    // No headshot yet — monogram sticker
+    return (
+      <span style={{
+        width: `${size}px`, height: `${size}px`, borderRadius: '50%', flexShrink: 0,
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        background: '#c090d0', color: '#0a1f0f', border: showBorder ? '2px solid #d4a574' : 'none',
+        fontFamily: '"Unifraktur Maguntia", serif', fontSize: `${Math.round(size * 0.5)}px`,
+        verticalAlign: 'middle', boxShadow: '0 1px 3px rgba(0,0,0,0.5)',
+      }}>{player[0]}</span>
+    );
+  }
   const src = `/${player.toLowerCase()}.png`;
   return (
     <img
@@ -2031,7 +1998,7 @@ function Hole19thCard({ round, holeIdx, roundSideBets, setShowSideBetModal, setS
                         <span style={{ fontFamily: '"Special Elite", serif' }}>{bet.player1}</span> vs <span style={{ fontFamily: '"Special Elite", serif' }}>{bet.player2}</span>
                       </>
                     ) : (
-                      <span style={{ fontFamily: '"Special Elite", serif' }}>3-WAY · all in</span>
+                      <span style={{ fontFamily: '"Special Elite", serif' }}>{players.length}-WAY · all in</span>
                     )}
                     <span style={{ color: '#d4a574', marginLeft: '6px', fontWeight: 600 }}>${bet.amount}{betType === 'everyone' ? '/ea' : ''}</span>
                   </span>
@@ -2082,7 +2049,8 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
   const holeSideBets = roundSideBets[holeIdx] || [];
 
   const segment = round.type === 'standard' ? Math.floor(holeIdx / 6) : null;
-  const soloPlayer = teams ? teams[segment] : null;
+  const sides = getHoleSides(round, holeIdx);
+  const soloPlayer = sides?.soloPlayer || null;
 
   // Net scores for this hole
   const netScores = {};
@@ -2104,13 +2072,18 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
 
   // Match result
   let matchResult = null;
-  if (round.type === 'standard' && soloPlayer && PLAYERS.every((p) => netScores[p] != null)) {
-    const soloScore = netScores[soloPlayer];
-    const team = PLAYERS.filter((p) => p !== soloPlayer);
-    const teamBest = Math.min(...team.map((p) => netScores[p]));
-    if (soloScore < teamBest) matchResult = { winner: 'solo', text: `${soloPlayer} +2` };
-    else if (teamBest < soloScore) matchResult = { winner: 'team', text: `${team.join(' & ')} +1 each` };
-    else matchResult = { winner: 'tie', text: 'Tie · no points' };
+  if (sides && PLAYERS.every((p) => netScores[p] != null)) {
+    const a = Math.min(...sides.sideA.map((p) => netScores[p]));
+    const b = Math.min(...sides.sideB.map((p) => netScores[p]));
+    if (a === b) matchResult = { winner: 'tie', text: 'Halved · no points' };
+    else if (soloPlayer) {
+      matchResult = a < b
+        ? { winner: 'solo', text: `${soloPlayer} +2` }
+        : { winner: 'team', text: `${sides.sideB.join(' & ')} +1 each` };
+    } else {
+      const w = a < b ? sides.sideA : sides.sideB;
+      matchResult = { winner: 'team', text: `${w.join(' & ')} win the hole · +1 each` };
+    }
   }
 
   return (
@@ -2161,9 +2134,19 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
           letterSpacing: '1.5px',
           textAlign: 'center',
         }}>
-          SEG {segment + 1} · SOLO: <span style={{ color: '#d4a574', fontWeight: 700 }}>{soloPlayer}</span>
-          <span style={{ opacity: 0.5 }}> vs </span>
-          <span>{PLAYERS.filter((p) => p !== soloPlayer).join(' + ')}</span>
+          {soloPlayer ? (
+            <>
+              SEG {segment + 1} · SOLO: <span style={{ color: '#d4a574', fontWeight: 700 }}>{soloPlayer}</span>
+              <span style={{ opacity: 0.5 }}> vs </span>
+              <span>{PLAYERS.filter((p) => p !== soloPlayer).join(' + ')}</span>
+            </>
+          ) : sides ? (
+            <>
+              <span style={{ color: '#d4a574', fontWeight: 700 }}>{sides.sideA.join(' + ')}</span>
+              <span style={{ opacity: 0.5 }}> vs </span>
+              <span style={{ color: '#d4a574', fontWeight: 700 }}>{sides.sideB.join(' + ')}</span>
+            </>
+          ) : null}
         </div>
       )}
 
@@ -2319,7 +2302,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                         <span style={{ fontFamily: '"Special Elite", serif' }}>{bet.player1}</span> vs <span style={{ fontFamily: '"Special Elite", serif' }}>{bet.player2}</span>
                       </>
                     ) : (
-                      <span style={{ fontFamily: '"Special Elite", serif' }}>3-WAY · all in</span>
+                      <span style={{ fontFamily: '"Special Elite", serif' }}>{players.length}-WAY · all in</span>
                     )}
                     <span style={{ color: '#d4a574', marginLeft: '6px', fontWeight: 600 }}>${bet.amount}{betType === 'everyone' ? '/ea' : ''}</span>
                   </span>
@@ -2351,6 +2334,8 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
         </div>
       )}
 
+      {ouConfig() && <MarshOUCard round={round} holeIdx={holeIdx} roundScores={roundScores} />}
+
       {/* Action buttons: Side bet + Clear hole */}
       <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
         <button
@@ -2380,6 +2365,166 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
           }}
         >↺ CLEAR HOLE</button>
       </div>
+    </div>
+  );
+}
+
+// Per-hole over/under on the pledge's double bogey
+function MarshOUCard({ round, holeIdx, roundScores }) {
+  const cfg = ouConfig();
+  const par = round.pars[holeIdx] || 4;
+  const line = par + cfg.overPar;
+  const picks = EXTRAS.ou?.[round.id]?.[holeIdx] || {};
+  const outcome = ouOutcome(round, holeIdx, roundScores);
+  const locked = !!EXTRAS.locks?.[round.id];
+  const closed = locked || outcome != null; // no picks once his score is in
+  const setPick = (bettor, pick) => {
+    if (closed) return;
+    EXTRAS.patch('ou', [round.id, holeIdx, bettor], picks[bettor] === pick ? null : pick);
+  };
+  const his = roundScores?.[holeIdx]?.[cfg.player];
+  const outcomeLabel = {
+    over: 'OVER — ' + cfg.player + ' made a ' + his + ' 🔥',
+    under: 'UNDER — ' + cfg.player + ' saved it with a ' + his,
+    push: 'PUSH — dead on double bogey',
+  }[outcome];
+
+  return (
+    <div style={{ marginTop: '10px', padding: '10px', background: 'rgba(196, 75, 75, 0.07)', border: '1px dashed rgba(196, 75, 75, 0.55)', borderRadius: '2px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
+        <div style={{ fontSize: '9px', letterSpacing: '2px', color: '#e07a5f', fontWeight: 700 }}>
+          🎰 {cfg.player.toUpperCase()} O/U DOUBLE BOGEY
+        </div>
+        <div style={{ fontSize: '10px', opacity: 0.75 }}>
+          line <span style={{ color: '#d4a574', fontWeight: 700 }}>{line}</span> · ${cfg.value} vs {cfg.player}
+        </div>
+      </div>
+      {ouBettors().map((b) => {
+        const pick = picks[b];
+        const result = outcome && pick ? (outcome === 'push' ? 'push' : pick === outcome ? 'won' : 'lost') : null;
+        return (
+          <div key={b} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto 52px', gap: '6px', alignItems: 'center', padding: '3px 0' }}>
+            <span style={{ fontFamily: '"Special Elite", serif', fontSize: '13px' }}>{b}</span>
+            {['over', 'under'].map((side) => {
+              const on = pick === side;
+              return (
+                <button
+                  key={side}
+                  onClick={() => setPick(b, side)}
+                  disabled={closed}
+                  style={{
+                    padding: '5px 10px', fontSize: '10px', letterSpacing: '1px', borderRadius: '2px', fontWeight: on ? 700 : 400,
+                    background: on ? (side === 'over' ? '#c44b4b' : '#6b9e4e') : 'transparent',
+                    border: '1px solid ' + (side === 'over' ? 'rgba(196, 75, 75, 0.6)' : 'rgba(107, 158, 78, 0.6)'),
+                    color: on ? '#0a1f0f' : (side === 'over' ? '#e07a5f' : '#6b9e4e'),
+                    opacity: closed && !on ? 0.35 : 1,
+                  }}
+                >{side === 'over' ? 'OVER' : 'UNDER'}</button>
+              );
+            })}
+            <span style={{ textAlign: 'right', fontSize: '11px', fontWeight: 700, color: result === 'won' ? '#6b9e4e' : result === 'lost' ? '#c44b4b' : 'rgba(244,234,213,0.5)' }}>
+              {result === 'won' ? '+$' + cfg.value : result === 'lost' ? '-$' + cfg.value : result === 'push' ? 'push' : ''}
+            </span>
+          </div>
+        );
+      })}
+      <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '6px', textAlign: 'center', fontStyle: 'italic' }}>
+        {outcome ? outcomeLabel : 'Over = triple or worse · Under = bogey or better · gross score · locks when his score goes in'}
+      </div>
+    </div>
+  );
+}
+
+// ============= SWING TIMER =============
+// Shot clock for the pledge: start when he addresses the ball, stop when he finally swings.
+function SwingTimer({ round, currentHole }) {
+  const cfg = TRIP.swingTimer;
+  const [startedAt, setStartedAt] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!startedAt) return;
+    const t = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(t);
+  }, [startedAt]);
+
+  const all = EXTRAS.swings || {};
+  const roundTimes = Object.entries(all[round.id] || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+  const secsList = roundTimes.map(([, v]) => v.secs);
+  const tripTimes = Object.values(all).flatMap((r) => Object.values(r || {}));
+  const avg = secsList.length ? secsList.reduce((x, y) => x + y, 0) / secsList.length : 0;
+  const slowest = secsList.length ? Math.max(...secsList) : 0;
+  const tripSlowest = tripTimes.length ? Math.max(...tripTimes.map((t) => t.secs)) : 0;
+  const violations = secsList.filter((x) => x > cfg.limit).length;
+  const elapsed = startedAt ? (now - startedAt) / 1000 : 0;
+  const over = elapsed > cfg.limit;
+  const locked = !!EXTRAS.locks?.[round.id];
+
+  const stop = () => {
+    const secs = Math.round(((Date.now() - startedAt) / 1000) * 10) / 10;
+    setStartedAt(null);
+    if (secs >= 1) EXTRAS.patch('swings', [round.id, Date.now()], { hole: currentHole + 1, secs });
+  };
+  const undo = () => {
+    const last = roundTimes[roundTimes.length - 1];
+    if (last && confirm('Delete the last swing time (' + last[1].secs + 's)?')) EXTRAS.patch('swings', [round.id, last[0]], null);
+  };
+
+  return (
+    <div style={{ marginTop: '12px', border: '1px solid rgba(192, 144, 208, 0.5)', background: 'rgba(192, 144, 208, 0.06)', borderRadius: '2px' }}>
+      <button
+        onClick={() => setOpen(!open)}
+        style={{ width: '100%', padding: '10px', background: 'transparent', border: 'none', color: '#c090d0', fontSize: '10px', letterSpacing: '2px', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}
+      >
+        <span>⏱ {cfg.player.toUpperCase()} SHOT CLOCK</span>
+        <span style={{ opacity: 0.7, fontWeight: 400 }}>
+          {secsList.length ? secsList.length + ' swings · avg ' + avg.toFixed(1) + 's' : 'tap to open'} {open ? '▲' : '▼'}
+        </span>
+      </button>
+      {open && (
+        <div style={{ padding: '0 12px 12px' }}>
+          <div style={{
+            textAlign: 'center', fontFamily: '"DM Mono", monospace', fontSize: '54px', fontWeight: 700, lineHeight: 1.1,
+            color: over ? '#c44b4b' : startedAt ? '#f4ead5' : 'rgba(244, 234, 213, 0.35)',
+          }}>
+            {elapsed.toFixed(1)}s
+          </div>
+          <div style={{ textAlign: 'center', fontSize: '10px', letterSpacing: '2px', minHeight: '14px', color: over ? '#c44b4b' : '#d4a574', fontWeight: 700 }}>
+            {over ? '🚨 DELAY OF GAME 🚨' : startedAt ? 'HE IS ADDRESSING THE BALL…' : 'Limit ' + cfg.limit + 's · start when he sets up'}
+          </div>
+          <button
+            onClick={() => (startedAt ? stop() : setStartedAt(Date.now()))}
+            disabled={locked}
+            style={{
+              width: '100%', marginTop: '10px', padding: '16px', borderRadius: '2px', fontSize: '13px', letterSpacing: '3px', fontWeight: 700,
+              background: startedAt ? '#c44b4b' : '#c090d0', border: 'none', color: '#0a1f0f', opacity: locked ? 0.4 : 1,
+            }}
+          >{startedAt ? 'HE SWUNG — STOP' : 'START CLOCK'}</button>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', marginTop: '10px', textAlign: 'center' }}>
+            {[
+              ['AVG', secsList.length ? avg.toFixed(1) + 's' : '—'],
+              ['SLOWEST', slowest ? slowest + 's' : '—'],
+              ['VIOLATIONS', String(violations)],
+              ['TRIP RECORD', tripSlowest ? tripSlowest + 's' : '—'],
+            ].map(([k, v]) => (
+              <div key={k} style={{ background: 'rgba(0,0,0,0.2)', padding: '6px 2px', borderRadius: '2px' }}>
+                <div style={{ fontSize: '8px', letterSpacing: '1px', opacity: 0.6 }}>{k}</div>
+                <div style={{ fontSize: '14px', fontWeight: 700, color: '#d4a574' }}>{v}</div>
+              </div>
+            ))}
+          </div>
+          {roundTimes.length > 0 && (
+            <div style={{ marginTop: '8px', fontSize: '10px', opacity: 0.75, lineHeight: 1.6 }}>
+              {roundTimes.slice(-8).map(([id, t]) => (
+                <span key={id} style={{ marginRight: '8px', color: t.secs > cfg.limit ? '#c44b4b' : '#f4ead5' }}>#{t.hole}: {t.secs}s</span>
+              ))}
+              {!locked && (
+                <button onClick={undo} style={{ background: 'transparent', border: 'none', color: 'rgba(196, 75, 75, 0.8)', fontSize: '10px' }}>undo last</button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -2649,11 +2794,9 @@ function SideBetModal({ holeIdx, onAdd, onClose }) {
 // Hole 1 of every standard round: Herby asks each player to predict their gross score
 // $20 per player; closest-to-actual at the end of the round wins
 function PredictionModal({ round, existing, onSubmit, onClose }) {
-  const [preds, setPreds] = useState(() => ({
-    Frosty: existing?.Frosty != null ? String(existing.Frosty) : '',
-    Herby: existing?.Herby != null ? String(existing.Herby) : '',
-    Carlos: existing?.Carlos != null ? String(existing.Carlos) : '',
-  }));
+  const [preds, setPreds] = useState(() => Object.fromEntries(
+    PLAYERS.map((p) => [p, existing?.[p] != null ? String(existing[p]) : ''])
+  ));
 
   // Compute course par as a default suggestion baseline
   const coursePar = round.pars.reduce((s, p) => s + p, 0);
@@ -2742,7 +2885,7 @@ function PredictionModal({ round, existing, onSubmit, onClose }) {
               inputMode="numeric"
               value={preds[p]}
               onChange={(e) => setPreds({ ...preds, [p]: e.target.value })}
-              placeholder={String(coursePar + (p === 'Frosty' ? 5 : p === 'Herby' ? 12 : 8))}
+              placeholder={String(coursePar + Math.round(round.strokes?.[p] ?? 8) + 5)}
               style={{
                 width: '100%', padding: '10px',
                 background: '#0a1f0f',
@@ -3132,7 +3275,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
   // Prediction status (only on standard rounds)
   const pred = round.type === 'standard' ? computeRoundPrediction(round, scores, predictions) : null;
   // Compute side bet totals per player (only settled bets with a winner count)
-  const sideBetTotals = { Frosty: 0, Herby: 0, Carlos: 0 };
+  const sideBetTotals = zeroMap();
   const settledBetCount = { total: 0, pending: 0 };
   if (roundSideBets) {
     Object.values(roundSideBets).forEach((betsOnHole) => {
@@ -3157,6 +3300,11 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
       });
     });
   }
+
+  computeOUDebts(round, scores).forEach(({ from, to, amount }) => {
+    sideBetTotals[from] -= amount;
+    sideBetTotals[to] += amount;
+  });
 
   // Running round $ total per player (stroke + snake + ctp + side + prediction; match settles trip-end)
   const runningTotals = {};
@@ -3287,7 +3435,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 0.5fr 0.5fr 0.45fr 0.45fr 0.4fr 0.6fr', gap: '3px', fontSize: '9px', opacity: 0.55, letterSpacing: '1px', marginBottom: '4px' }}>
           <div>PLAYER</div>
-          <div style={{ textAlign: 'center' }}>STROKE</div>
+          <div style={{ textAlign: 'center' }}>{RULES.strokeFormat === 'nassau' ? 'NASSAU' : 'STROKE'}</div>
           <div style={{ textAlign: 'center' }}>MATCH</div>
           <div style={{ textAlign: 'center' }}>🐍</div>
           <div style={{ textAlign: 'center' }}>⛳</div>
@@ -3360,7 +3508,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
             alignItems: 'center',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontFamily: '"Special Elite", serif', fontSize: '13px' }}>
-              {results.strokePayouts[p] === 70 && <Crown size={11} style={{ color: '#d4a574' }} />}
+              {(results.strokePayouts[p] || 0) > 0 && (results.strokePayouts[p] === Math.max(...PLAYERS.map((q) => results.strokePayouts[q] || 0))) && <Crown size={11} style={{ color: '#d4a574' }} />}
               {p}
             </div>
             <div style={{ textAlign: 'right', fontSize: '13px' }}>{results.grossStrokes[p] || '—'}</div>
@@ -3377,11 +3525,43 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
         ))}
       </div>
 
+      {/* Nassau: front / back / overall */}
+      {results.nassau && (
+        <div style={{ marginBottom: '14px', paddingTop: '10px', borderTop: '1px dashed rgba(212, 165, 116, 0.2)' }}>
+          <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '2px', marginBottom: '6px' }}>
+            NASSAU · NET · WINNER COLLECTS FROM EACH PLAYER
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: `1.1fr repeat(${PLAYERS.length}, 0.6fr)`, gap: '4px', fontSize: '9px', opacity: 0.5, letterSpacing: '1px', marginBottom: '4px' }}>
+            <div></div>
+            {PLAYERS.map((p) => <div key={p} style={{ textAlign: 'center' }}>{p.toUpperCase().slice(0, 6)}</div>)}
+          </div>
+          {results.nassau.segments.map((seg) => (
+            <div key={seg.key} style={{ display: 'grid', gridTemplateColumns: `1.1fr repeat(${PLAYERS.length}, 0.6fr)`, gap: '4px', padding: '5px 0', alignItems: 'center', borderTop: '1px dashed rgba(212, 165, 116, 0.1)' }}>
+              <div style={{ fontSize: '10px', letterSpacing: '1px' }}>
+                {seg.label} <span style={{ color: '#d4a574' }}>${seg.amount}</span>
+                <div style={{ fontSize: '8px', opacity: 0.55, marginTop: '1px' }}>
+                  {!seg.complete ? 'in progress' : seg.winners.length === PLAYERS.length ? 'all tied · push' : seg.winners.length > 1 ? 'tied · split' : 'settled'}
+                </div>
+              </div>
+              {PLAYERS.map((p) => {
+                const won = seg.complete && seg.winners.includes(p) && seg.winners.length < PLAYERS.length;
+                return (
+                  <div key={p} style={{ textAlign: 'center', fontSize: '13px', fontWeight: won ? 700 : 400, color: won ? '#d4a574' : '#f4ead5' }}>
+                    {won && <Crown size={9} style={{ color: '#d4a574', marginRight: '2px' }} />}
+                    {seg.nets[p] != null ? seg.nets[p] : '—'}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Match Play */}
       {round.type === 'standard' && (
         <div style={{ marginBottom: '14px', paddingTop: '10px', borderTop: '1px dashed rgba(212, 165, 116, 0.2)' }}>
           <div style={{ fontSize: '10px', opacity: 0.55, letterSpacing: '2px', marginBottom: '6px' }}>
-            MATCH PLAY · POINTS BANK · ${MATCH_POINT_VALUE}/pt at trip end
+            MATCH PLAY{RULES.matchFormat === '2v2' ? ' · 2v2 BEST BALL' : ''} · POINTS BANK · ${MATCH_POINT_VALUE}/pt at trip end
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.6fr 0.6fr', gap: '6px', fontSize: '9px', opacity: 0.5, letterSpacing: '1px', marginBottom: '4px' }}>
             <div>PLAYER</div>
@@ -3454,7 +3634,7 @@ function RoundSummary({ round, results, roundSideBets, scores, predictions, onEd
             textAlign: 'center',
             letterSpacing: '1px',
           }}>
-            🐍 <span style={{ color: '#d4a574', fontWeight: 700 }}>WASH</span> — all 3 snaked on the last hole
+            🐍 <span style={{ color: '#d4a574', fontWeight: 700 }}>WASH</span> — everyone snaked on the last hole
             <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '2px' }}>
               ({results.snakePayment.totalSnakes} snakes total · no money changes hands)
             </div>
@@ -3731,7 +3911,6 @@ function computeRoundAwards(round, scores, snakes, ctp) {
 
 // Predictions: $20 per player, closest gross to actual wins.
 // Only settles when the round is fully scored. Returns {predictions, actuals, diffs, winners, payouts, settled, roundComplete}
-const PREDICTION_VALUE = 20;
 function computeRoundPrediction(round, scores, predictions) {
   const roundScores = scores[round.id] || {};
   const preds = (predictions || {})[round.id] || {};
@@ -3741,7 +3920,7 @@ function computeRoundPrediction(round, scores, predictions) {
     actuals: {},
     diffs: {},
     winners: [], // array of player names (could be multiple if tied)
-    payouts: { Frosty: 0, Herby: 0, Carlos: 0 },
+    payouts: zeroMap(),
     settled: false,
     roundComplete: false,
     allPredicted: PLAYERS.every((p) => preds[p] != null),
@@ -3789,6 +3968,92 @@ function computeRoundPrediction(round, scores, predictions) {
   return result;
 }
 
+// Net score for one player on one hole (gross capped at triple bogey, minus handicap strokes on standard rounds)
+function holeNet(round, holeScores, p, h) {
+  const gross = parseInt(holeScores?.[p], 10);
+  if (isNaN(gross)) return null;
+  const par = round.pars[h] || 4;
+  const capped = capAtTripleBogey(gross, par);
+  if (round.type !== 'standard') return capped;
+  const strokesH = getHandicapStrokesPerHole(round.strokes[p], round.handicapIndex)[h] || 0;
+  return capped - strokesH;
+}
+
+// Match play pairing for a hole: { sideA: [...], sideB: [...], soloPlayer? }
+// 2v1: solo (rotates every 6 holes) vs the other two. 2v2: fixed partners from round.teams.
+function getHoleSides(round, h) {
+  if (round.type !== 'standard') return null;
+  if (RULES.matchFormat === '2v2' && round.teams) {
+    return { sideA: round.teams[0], sideB: round.teams[1] };
+  }
+  if (RULES.matchFormat === '2v1') {
+    const solo = generateTeams(round.id)[Math.floor(h / 6)];
+    return { sideA: [solo], sideB: PLAYERS.filter((p) => p !== solo), soloPlayer: solo };
+  }
+  return null;
+}
+
+// Each loser pays `amount`, split evenly among the winners. Returns debts [{from,to,amount}].
+function loserPaysEach(winners, losers, amount) {
+  const out = [];
+  if (winners.length === 0 || losers.length === 0) return out;
+  losers.forEach((from) => winners.forEach((to) => out.push({ from, to, amount: amount / winners.length })));
+  return out;
+}
+
+const debtsToPayouts = (debtList) => {
+  const out = zeroMap();
+  debtList.forEach(({ from, to, amount }) => { out[from] -= amount; out[to] += amount; });
+  return out;
+};
+
+// Classic Big Cedar per-round stroke payout: 1st +$70 ($40 from 3rd, $30 from 2nd), 3rd -$70
+function placeStrokeDebts(netStrokes) {
+  const sorted = Object.entries(netStrokes).sort((a, b) => a[1] - b[1]);
+  if (sorted.length !== 3) return [];
+  const [[p1, v1], [p2, v2], [p3, v3]] = sorted;
+  if (v1 === v2 && v2 === v3) return [];
+  if (v1 === v2) return [{ from: p3, to: p1, amount: 35 }, { from: p3, to: p2, amount: 35 }];
+  if (v2 === v3) return [{ from: p2, to: p1, amount: 35 }, { from: p3, to: p1, amount: 35 }];
+  return [{ from: p3, to: p1, amount: 40 }, { from: p2, to: p1, amount: 30 }, { from: p3, to: p2, amount: 30 }];
+}
+
+// Nassau: individual net stroke play on the front 9, back 9 and full 18.
+// Each segment settles as soon as everyone has finished it; low net wins, ties split.
+function nassauResults(round, roundScores) {
+  const segs = [
+    { key: 'front', label: 'FRONT 9', holes: [0, 1, 2, 3, 4, 5, 6, 7, 8] },
+    { key: 'back', label: 'BACK 9', holes: [9, 10, 11, 12, 13, 14, 15, 16, 17] },
+    { key: 'overall', label: 'OVERALL', holes: Array.from({ length: round.holes }, (_, i) => i) },
+  ];
+  const debts = [];
+  const segments = segs.map((seg) => {
+    const amount = RULES.nassau?.[seg.key] || 0;
+    const nets = {};
+    let complete = true;
+    PLAYERS.forEach((p) => {
+      let total = 0;
+      let played = 0;
+      seg.holes.forEach((h) => {
+        const n = holeNet(round, roundScores[h], p, h);
+        if (n == null) complete = false;
+        else { total += n; played += 1; }
+      });
+      nets[p] = played > 0 ? +total.toFixed(1) : null;
+    });
+    let winners = [];
+    if (complete) {
+      const low = Math.min(...PLAYERS.map((p) => nets[p]));
+      winners = PLAYERS.filter((p) => nets[p] === low);
+      if (winners.length < PLAYERS.length) {
+        debts.push(...loserPaysEach(winners, PLAYERS.filter((p) => !winners.includes(p)), amount));
+      }
+    }
+    return { ...seg, amount, nets, complete, winners };
+  });
+  return { segments, debts };
+}
+
 function computeRoundResults(round, scores, snakes, ctp) {
   const roundScores = scores[round.id] || {};
   const roundSnakes = snakes[round.id] || {};
@@ -3824,93 +4089,58 @@ function computeRoundResults(round, scores, snakes, ctp) {
     if (!playerComplete) allComplete = false;
   });
 
-  // Stroke payouts only calculated when round is complete
-  const strokePayouts = allComplete && Object.keys(netStrokes).length === PLAYERS.length
-    ? computeStrokePayouts(netStrokes)
-    : { Frosty: 0, Herby: 0, Carlos: 0 };
+  // Stroke play money
+  let strokeDebts = [];
+  let nassau = null;
+  if (RULES.strokeFormat === 'nassau' && round.type === 'standard') {
+    nassau = nassauResults(round, roundScores);
+    strokeDebts = nassau.debts;
+  } else if (allComplete && Object.keys(netStrokes).length === PLAYERS.length) {
+    strokeDebts = placeStrokeDebts(netStrokes);
+  }
+  const strokePayouts = debtsToPayouts(strokeDebts);
 
-  // Match play points: solo win = solo gets 2; team win = each team member gets 1
-  const matchPoints = { Frosty: 0, Herby: 0, Carlos: 0 };
-
-  if (round.type === 'standard') {
-    const teams = generateTeams(round.id);
-    for (let h = 0; h < round.holes; h++) {
-      const holeScores = roundScores[h] || {};
-      if (!PLAYERS.every((p) => holeScores[p] != null && holeScores[p] !== '')) continue;
-      const segment = Math.floor(h / 6);
-      const solo = teams[segment];
-      const team = PLAYERS.filter((p) => p !== solo);
-
-      const netH = {};
-      PLAYERS.forEach((p) => {
-        const gross = parseInt(holeScores[p], 10);
-        if (!isNaN(gross)) {
-          const par = round.pars[h] || 4;
-          const capped = capAtTripleBogey(gross, par);
-          const strokesH = getHandicapStrokesPerHole(round.strokes[p], round.handicapIndex)[h] || 0;
-          netH[p] = capped - strokesH;
-        }
-      });
-
-      const soloNet = netH[solo];
-      const teamBest = Math.min(...team.map((p) => netH[p]));
-
-      if (soloNet < teamBest) {
-        matchPoints[solo] += 2;
-      } else if (teamBest < soloNet) {
-        team.forEach((p) => { matchPoints[p] += 1; });
-      }
-      // tie = 0 points all around
+  // Match play: each hole the side with the lowest net ball wins.
+  // Winners +1 point each (a solo 2v1 winner gets +2); money is ${MATCH_POINT_VALUE}/pt.
+  const matchPoints = zeroMap();
+  const matchDetails = []; // debts [{from,to,amount}] per hole won
+  for (let h = 0; h < round.holes; h++) {
+    const sides = getHoleSides(round, h);
+    if (!sides) break;
+    const holeScores = roundScores[h] || {};
+    if (!PLAYERS.every((p) => holeScores[p] != null && holeScores[p] !== '')) continue;
+    const best = (side) => Math.min(...side.map((p) => holeNet(round, holeScores, p, h) ?? 99));
+    const a = best(sides.sideA);
+    const b = best(sides.sideB);
+    if (a === b) continue;
+    const [winners, losers] = a < b ? [sides.sideA, sides.sideB] : [sides.sideB, sides.sideA];
+    if (sides.soloPlayer) {
+      // 2v1: every member of the losing side pays every member of the winning side one point
+      winners.forEach((w) => { matchPoints[w] += losers.length; });
+      losers.forEach((l) => { matchPoints[l] -= winners.length; });
+      losers.forEach((from) => winners.forEach((to) => matchDetails.push({ from, to, amount: MATCH_POINT_VALUE })));
+    } else {
+      winners.forEach((w) => { matchPoints[w] += 1; });
+      losers.forEach((l) => { matchPoints[l] -= 1; });
+      matchDetails.push(...loserPaysEach(winners, losers, MATCH_POINT_VALUE));
     }
   }
-
-  // Match payouts: zero-sum, $4 per point.
-  const matchPayouts = { Frosty: 0, Herby: 0, Carlos: 0 };
-  const matchDetails = []; // per-hole match outcomes for debt computation
-  if (round.type === 'standard') {
-    const teams = generateTeams(round.id);
-    for (let h = 0; h < round.holes; h++) {
-      const holeScores = roundScores[h] || {};
-      if (!PLAYERS.every((p) => holeScores[p] != null && holeScores[p] !== '')) continue;
-      const segment = Math.floor(h / 6);
-      const solo = teams[segment];
-      const team = PLAYERS.filter((p) => p !== solo);
-
-      const netH = {};
-      PLAYERS.forEach((p) => {
-        const gross = parseInt(holeScores[p], 10);
-        if (!isNaN(gross)) {
-          const par = round.pars[h] || 4;
-          const capped = capAtTripleBogey(gross, par);
-          const strokesH = getHandicapStrokesPerHole(round.strokes[p], round.handicapIndex)[h] || 0;
-          netH[p] = capped - strokesH;
-        }
-      });
-
-      const soloNet = netH[solo];
-      const teamBest = Math.min(...team.map((p) => netH[p]));
-
-      if (soloNet < teamBest) {
-        matchPayouts[solo] += 2 * MATCH_POINT_VALUE;
-        team.forEach((p) => { matchPayouts[p] -= 1 * MATCH_POINT_VALUE; });
-        matchDetails.push({ winner: 'solo', soloPlayer: solo, teamPlayers: team });
-      } else if (teamBest < soloNet) {
-        matchPayouts[solo] -= 2 * MATCH_POINT_VALUE;
-        team.forEach((p) => { matchPayouts[p] += 1 * MATCH_POINT_VALUE; });
-        matchDetails.push({ winner: 'team', soloPlayer: solo, teamPlayers: team });
-      }
-    }
+  // Big Cedar showed points as solo +2 / team +1 each (no negatives)
+  if (RULES.matchFormat === '2v1') {
+    PLAYERS.forEach((p) => { matchPoints[p] = 0; });
+    matchDetails.forEach(({ to }) => { matchPoints[to] += 1; });
   }
+  const matchPayouts = debtsToPayouts(matchDetails);
 
   // Snakes: last holder(s) pay total × SNAKE_VALUE
   // If multiple players snake on the final-snake hole, they split the payout owed to non-snakers
-  // If all 3 snake on the last hole → wash (no money changes)
+  // If everyone snakes on the last hole → wash (no money changes)
   const snakesByPlayer = {};
   PLAYERS.forEach((p) => { snakesByPlayer[p] = { count: 0 }; });
   let totalSnakes = 0;
-  let lastHolders = []; // array of players who snaked on the most recent snake hole
+  let lastHolders = [];
   let lastHoleIdx = -1;
-  const holeKeys = Object.keys(roundSnakes).map(Number).sort((a, b) => a - b);
+  const holeKeys = Object.keys(roundSnakes).map(Number).sort((x, y) => x - y);
   holeKeys.forEach((h) => {
     const raw = roundSnakes[h];
     const playersOnHole = Array.isArray(raw) ? raw : (raw ? [raw] : []);
@@ -3924,22 +4154,16 @@ function computeRoundResults(round, scores, snakes, ctp) {
   });
 
   const snakeAmount = totalSnakes * SNAKE_VALUE;
-  const snakePayouts = { Frosty: 0, Herby: 0, Carlos: 0 };
-  // Only finalize snake payouts when the round is complete (all holes scored by all players)
-  // — until then, the "last holder" can still change as more snakes happen
+  const snakeDebts = [];
   if (allComplete && lastHolders.length > 0 && totalSnakes > 0) {
     const nonHolders = PLAYERS.filter((p) => !lastHolders.includes(p));
-    if (nonHolders.length === 0) {
-      // All 3 snaked on the last hole — wash, no payout
-    } else {
-      // Each last holder pays (snakeAmount / lastHolders.length) total
-      // That amount is split equally among the non-holders
+    if (nonHolders.length > 0) {
+      // Each last holder pays an equal share of the pot, split among the non-holders
       const perLoser = snakeAmount / lastHolders.length;
-      const perWinner = snakeAmount / lastHolders.length / nonHolders.length;
-      lastHolders.forEach((p) => { snakePayouts[p] = -perLoser; });
-      nonHolders.forEach((p) => { snakePayouts[p] = perWinner * lastHolders.length; });
+      lastHolders.forEach((from) => nonHolders.forEach((to) => snakeDebts.push({ from, to, amount: perLoser / nonHolders.length })));
     }
   }
+  const snakePayouts = debtsToPayouts(snakeDebts);
 
   const snakePayment = {
     losers: allComplete ? lastHolders : [],
@@ -3948,50 +4172,41 @@ function computeRoundResults(round, scores, snakes, ctp) {
     amount: snakeAmount,
     wash: allComplete && lastHolders.length === PLAYERS.length && totalSnakes > 0,
     pending: !allComplete && totalSnakes > 0,
-    pendingHolders: lastHolders, // who currently holds — shown as "leading holder" if round in progress
+    pendingHolders: lastHolders,
   };
 
-  // CTP
-  const ctpCounts = {};
-  PLAYERS.forEach((p) => { ctpCounts[p] = 0; });
-  Object.values(roundCtp).forEach((p) => {
-    if (PLAYERS.includes(p)) ctpCounts[p] += 1;
-  });
-
-  // CTP payouts: pay out per hole based on round type
-  // Cliffhangers: $3 per hole from each player
-  // Standard par-3s: $5 per hole from each player
-  const ctpPayouts = { Frosty: 0, Herby: 0, Carlos: 0 };
+  // CTP: every hole on a par-3 course, par 3s on standard rounds; winner collects from each player
+  const ctpCounts = zeroMap();
+  const ctpDebts = [];
   Object.entries(roundCtp).forEach(([holeIdxStr, winner]) => {
     if (!PLAYERS.includes(winner)) return;
+    ctpCounts[winner] += 1;
     const holeIdx = parseInt(holeIdxStr, 10);
     const par = round.pars[holeIdx] || 4;
     let value = 0;
-    if (round.type === 'cliffhangers') {
-      value = CTP_VALUE;
-    } else if (round.type === 'standard' && par === 3) {
-      value = CTP_PAR3_VALUE;
-    }
+    if (round.type === 'cliffhangers') value = CTP_VALUE;
+    else if (round.type === 'standard' && par === 3) value = CTP_PAR3_VALUE;
     if (value === 0) return;
-    PLAYERS.forEach((loser) => {
-      if (loser === winner) return;
-      ctpPayouts[winner] += value;
-      ctpPayouts[loser] -= value;
-    });
+    PLAYERS.forEach((from) => { if (from !== winner) ctpDebts.push({ from, to: winner, amount: value }); });
   });
+  const ctpPayouts = debtsToPayouts(ctpDebts);
 
   return {
     grossStrokes,
     netStrokes,
     strokePayouts,
+    strokeDebts,
+    nassau,
     matchPoints,
     matchPayouts,
     matchDetails,
     snakesByPlayer,
     snakePayment,
     snakePayouts,
+    snakeDebts,
     ctpCounts,
     ctpPayouts,
+    ctpDebts,
   };
 }
 
@@ -4025,7 +4240,7 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
         <Trophy size={36} style={{ color: '#d4a574', marginBottom: '6px' }} />
         <h2 style={{ fontFamily: '"Unifraktur Maguntia", serif', fontSize: '38px', margin: 0 }}>The Ledger</h2>
         <div style={{ fontSize: '10px', letterSpacing: '3px', color: '#d4a574', marginTop: '4px' }}>
-          THIRD ANNUAL HERBTOWN CLASSIC
+          {TRIP.title.toUpperCase()}
         </div>
       </div>
 
@@ -4538,7 +4753,7 @@ function YearCrestPlaceholder({ year, size = 100 }) {
 }
 
 // ============= PAST TRIPS VIEW =============
-function PastTripsView({ setView }) {
+function PastTripsView({ setView, switchTrip }) {
   const [expandedId, setExpandedId] = useState(null);
 
   return (
@@ -4569,6 +4784,31 @@ function PastTripsView({ setView }) {
           </div>
         </div>
         <div style={{ width: '60px' }} />
+      </div>
+
+      {/* Full scorecards for trips tracked in the app */}
+      <div style={{ marginBottom: '18px' }}>
+        <div style={{ fontSize: '9px', letterSpacing: '3px', color: '#d4a574', marginBottom: '8px', textAlign: 'center' }}>
+          FULL SCORECARDS IN THE APP
+        </div>
+        {TRIPS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => switchTrip(t.id)}
+            style={{
+              width: '100%', marginBottom: '6px', padding: '10px 12px',
+              background: 'rgba(244, 234, 213, 0.04)', border: '1px solid rgba(212, 165, 116, 0.3)',
+              borderRadius: '2px', color: '#f4ead5', textAlign: 'left',
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            }}
+          >
+            <span>
+              <span style={{ fontFamily: '"Special Elite", serif', fontSize: '15px' }}>{t.name}</span>
+              <span style={{ fontSize: '9px', letterSpacing: '1.5px', color: '#d4a574', marginLeft: '8px' }}>{t.annual.toUpperCase()} · {t.dates.toUpperCase()}</span>
+            </span>
+            <ChevronRight size={16} style={{ opacity: 0.5 }} />
+          </button>
+        ))}
       </div>
 
       <div style={{ fontSize: '11px', opacity: 0.6, textAlign: 'center', marginBottom: '20px', fontStyle: 'italic', lineHeight: 1.4 }}>
