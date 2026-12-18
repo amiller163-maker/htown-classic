@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "herbtown-dev",
+      "runtimeExecutable": "/private/tmp/claude-501/s/854018384341/scratchpad/node-dl/node-v26.15.1-darwin-arm64/bin/node",
+      "runtimeArgs": ["node_modules/vite/bin/vite.js", "--port", "5173", "--strictPort"],
+      "port": 5173
+    }
+  ]
+}
