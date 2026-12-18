@@ -173,6 +173,15 @@ const PLAYER_QUOTES = {
     "Well you know down south they call them salt water....",
     "Get me my calf sleeve and blue light glasses because I am getting fucked here.",
   ],
+  Marshall: [
+    "My ass is so chapped.",
+    "Gosh, might as well call me Lance.",
+    "Ruff ruff ruff!",
+    "Give me a condom, I need to jump in that pond.",
+    "My hog could not get any smaller.",
+    "I'm the new Deebs.",
+    "My buddy Nick sucked my pipe once.",
+  ],
 };
 
 
