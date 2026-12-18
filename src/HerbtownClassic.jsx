@@ -186,6 +186,7 @@ const PLAYER_QUOTES = {
     "You think I can get a rub and tug around here?",
     "I'm going to go wait in the clubhouse.",
     "My back is why I can't hit the ball more than 150 yards.",
+    "You guys just don't get it.",
   ],
 };
 
