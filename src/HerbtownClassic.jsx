@@ -181,6 +181,11 @@ const PLAYER_QUOTES = {
     "My hog could not get any smaller.",
     "I'm the new Deebs.",
     "My buddy Nick sucked my pipe once.",
+    "Man, I really needed this trip.",
+    "Wish I was invited to Herby's bachelor party.",
+    "You think I can get a rub and tug around here?",
+    "I'm going to go wait in the clubhouse.",
+    "My back is why I can't hit the ball more than 150 yards.",
   ],
 };
 
