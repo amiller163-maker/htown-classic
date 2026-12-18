@@ -796,15 +796,21 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
 // pledge/holes/<roundId>/<holeIdx>/<criterionId> = 'pass' | 'fail'
 // The shot clock and the "picked up" button fill in their items automatically
 // until someone sets them by hand.
+// Swing item: if the shot clock was used on the hole it decides (any swing over the limit = fail).
+function swingClockMark(round, holeIdx) {
+  if (!TRIP.swingTimer) return null;
+  const times = Object.values(EXTRAS.swings?.[round.id] || {}).filter((t) => t.hole === holeIdx + 1);
+  if (times.length === 0) return null;
+  return times.some((t) => t.secs > TRIP.swingTimer.limit) ? 'fail' : 'pass';
+}
 function pledgeAuto(round, holeIdx, critId) {
-  if (critId === 'swing' && TRIP.swingTimer) {
-    const times = Object.values(EXTRAS.swings?.[round.id] || {}).filter((t) => t.hole === holeIdx + 1);
-    if (times.some((t) => t.secs > TRIP.swingTimer.limit)) return 'fail';
-  }
+  if (critId === 'swing') return swingClockMark(round, holeIdx);
   if (critId === 'pickup' && EXTRAS.ou?.[round.id]?.[holeIdx]?._pickup) return 'pass';
   return null;
 }
 function pledgeMark(round, holeIdx, critId) {
+  // the shot clock overrides any manual swing vote
+  if (critId === 'swing') { const clock = swingClockMark(round, holeIdx); if (clock) return clock; }
   return EXTRAS.pledge?.holes?.[round.id]?.[holeIdx]?.[critId] || pledgeAuto(round, holeIdx, critId);
 }
 // Tally every graded hole: { pass, fail, byCrit: {id:{pass,fail}}, byRound: {roundId:{pass,fail}}, holes }
@@ -876,6 +882,7 @@ function PledgeHoleCard({ round, holeIdx }) {
       {open && crit.map((c, i) => {
         const m = marks[i];
         const auto = !set[c.id] && m;
+        const byClock = c.id === 'swing' && !!swingClockMark(round, holeIdx);
         return (
           <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 0', borderTop: i ? '1px solid rgba(192, 144, 208, 0.15)' : 'none' }}>
             <span style={{ width: '18px', textAlign: 'center' }}>{c.icon}</span>
@@ -884,9 +891,13 @@ function PledgeHoleCard({ round, holeIdx }) {
               {c.id === 'swing' && swingsHere.length > 0 && (
                 <span style={{ fontSize: '10px', opacity: 0.7 }}> · {swingsHere.map((x) => x + 's').join(', ')}</span>
               )}
-              {auto && <span style={{ fontSize: '9px', opacity: 0.5 }}> · auto</span>}
+              {auto && !byClock && <span style={{ fontSize: '9px', opacity: 0.5 }}> · auto</span>}
             </span>
-            {['pass', 'fail'].map((v) => {
+            {byClock ? (
+              <span style={{ fontSize: '10px', fontWeight: 700, padding: '6px 8px', borderRadius: '10px', background: m === 'pass' ? 'rgba(107,158,78,0.25)' : 'rgba(196,75,75,0.3)', color: m === 'pass' ? '#8fc06e' : '#e07a5f' }}>
+                ⏱ {m === 'pass' ? '✓' : '✗'} SHOT CLOCK
+              </span>
+            ) : ['pass', 'fail'].map((v) => {
               const on = m === v;
               const col = v === 'pass' ? '#6b9e4e' : '#c44b4b';
               return (
