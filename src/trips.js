@@ -226,7 +226,7 @@ export const TRIPS = [
       { players: ['Herby', 'Marshall'], video: '/herby-ld-win.mp4', icon: '💋' },
       { players: ['Frosty', 'Herby'], photos: ['/frosty-herby-1.jpg', '/frosty-herby-2.jpg'], icon: '🤙', title: 'THE BOYS', color: '#e0c060' },
       { players: ['Carlos', 'Marshall'], photos: ['/carlos-ld-1.jpg', '/carlos-ld-2.jpg', '/carlos-ld-3.jpg', '/carlos-ld-4.jpg'], icon: '🍻', title: 'TAG TEAM', color: '#70b0e0' },
-      { players: ['Frosty', 'Carlos'], photos: ['/frosty-carlos-1.jpg', '/frosty-carlos-2.jpg', '/frosty-carlos-3.jpg'], icon: '🦜', title: 'PARROT HEADS', color: '#60c090' },
+      { players: ['Frosty', 'Carlos'], photos: ['/frosty-carlos-1.jpg', '/frosty-carlos-2.jpg', '/frosty-carlos-3.jpg', '/frosty-carlos-4.jpg'], icon: '🦜', title: 'PARROT HEADS', color: '#60c090' },
       { players: ['Herby', 'Carlos'], photos: ['/herby-carlos-1.jpg', '/herby-carlos-2.jpg', '/herby-carlos-3.jpg'], icon: '🎾', title: 'GAME SET MATCH', color: '#d0e060' },
     ],
     // Herby's swing-and-miss plays on his double bogeys (or worse) and any 4 iron under 160
