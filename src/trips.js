@@ -171,6 +171,12 @@ const BIG_CEDAR_ROUNDS = [
   },
 ];
 
+// Nicknames rotate in wherever a name shows (every few minutes, the same on every phone)
+export const NICKNAMES = {
+  Herby: ['MOTH', 'Daddy Aron'],
+  Marshall: ['Lance', 'Deebs', 'Peaky'],
+};
+
 export const TRIPS = [
   {
     id: 'bigcedar_2026',

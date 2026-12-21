@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Trophy, ChevronLeft, ChevronRight, RotateCcw, Check, Flag, Crown, Grid3x3, X, Lock, Unlock } from 'lucide-react';
 import { subscribe, write } from './store';
-import { TRIPS, DEFAULT_TRIP_ID } from './trips';
+import { TRIPS, DEFAULT_TRIP_ID, NICKNAMES } from './trips';
 
 // ============= CONFIG =============
 // Rolph the Golfin' Dolphin variants — randomly picked among qualifying flavors
@@ -74,7 +74,20 @@ function VsDivider() {
 }
 
 // Name shown on standings / ledger (e.g. Marshall → "Limp Dick")
-const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
+// Display name: the trip's name for him, mixed up with his nicknames. Each player switches on his own
+// schedule (about every 7 minutes), and every phone lands on the same name because it's clock-based.
+const NICK_MS = 7 * 60 * 1000;
+const lbName = (p) => {
+  const base = TRIP.leaderboardNames?.[p] || p;
+  const nicks = NICKNAMES[p];
+  if (!nicks || !nicks.length) return base;
+  const pool = [base, ...nicks];
+  const str = `${p}-${Math.floor(Date.now() / NICK_MS)}`;
+  let h = 7;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; // scramble so it doesn't just cycle
+  return pool[Math.abs(h) % pool.length];
+};
 
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
 let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, awards: {}, sideBets: {}, brag: {}, ctpFeet: {}, patch: () => {} };
@@ -309,6 +322,8 @@ export default function HerbtownClassic() {
   const [awards, setAwards] = useState({});
   const [brag, setBrag] = useState({});
   const [ctpFeet, setCtpFeet] = useState({});
+  const [, setNickTick] = useState(0);
+  useEffect(() => { const i = setInterval(() => setNickTick((n) => n + 1), 60 * 1000); return () => clearInterval(i); }, []);
   const [view, setView] = useState('home');
 
   // Database path for this trip (Big Cedar lives at the root, newer trips under trips/<id>)
