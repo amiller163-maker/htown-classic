@@ -1596,6 +1596,15 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
     const par = round.pars[holeIdx] || 4;
     const before = roundScores[holeIdx] || {};
     const after = { ...before, [player]: value };
+    if (hypeCfg() && !hypeSwept(round, holeIdx, before) && hypeSwept(round, holeIdx, after)) {
+      const hp = hypeCfg();
+      const mates = (getHoleSides(round, holeIdx).sideA.includes(hp.player) ? getHoleSides(round, holeIdx).sideA : getHoleSides(round, holeIdx).sideB);
+      lastLocalCelebration = Date.now() + 3000;
+      setTimeout(() => {
+        SFX.play('cash');
+        celebrate({ photo: hp.photo, title: 'SWEEP', sub: `${mates.map(lbName).join(' & ')} take both points on #${holeIdx + 1}`, confetti: true, color: '#e0c060', ms: 3200 });
+      }, !isNaN(g) && g < par && !(prev < par) ? 2400 : 0);
+    }
     if (duoCfg() && !duoWonHole(round, holeIdx, before) && duoWonHole(round, holeIdx, after)) {
       const d = duoCfg();
       lastLocalCelebration = Date.now() + 3000; // this phone gets the full-screen clip, not the pop-up
@@ -4035,6 +4044,20 @@ function BragHomeCard() {
 }
 
 
+// ---------- Frosty's hype photo: pops up when he does something good ----------
+const hypeCfg = () => (TRIP.hype && PLAYERS.includes(TRIP.hype.player) ? TRIP.hype : null);
+const hypePhotoFor = (player) => (hypeCfg()?.player === player ? hypeCfg().photo : null);
+// His team took both points (low + high) on the hole
+function hypeSwept(round, h, hs) {
+  const cfg = hypeCfg();
+  if (!cfg || RULES.matchScoring !== 'lowHigh') return false;
+  const sides = getHoleSides(round, h);
+  if (!sides || sides.soloPlayer || !PLAYERS.every((q) => hs?.[q] != null && hs[q] !== '')) return false;
+  const net = Object.fromEntries(PLAYERS.map((q) => [q, holeNet(round, hs, q, h)]));
+  const { points } = teamHolePoints(sides, net);
+  return points.length === 2 && points[0].winners === points[1].winners && points[0].winners.includes(cfg.player);
+}
+
 // ---------- the duo: Herby + Limp Dick win a hole together ----------
 const duoCfg = () => (TRIP.duo && TRIP.duo.players.every((q) => PLAYERS.includes(q)) ? TRIP.duo : null);
 function duoWonHole(round, h, hs) {
@@ -4087,7 +4110,7 @@ function CtpFeetCard({ round, holeIdx }) {
     if (typeof v === 'number' && winner === player && (!before || before.leader !== player)) {
       const kick = v <= 3;
       SFX.play(kick ? 'birdie' : 'cash');
-      celebrate({ emoji: kick ? '🎯' : '📍', title: kick ? 'KICK-IN!' : 'STUCK IT', sub: `${lbName(player)} to ${v} ft on #${holeIdx + 1}`, confetti: kick, color: kick ? '#e0c060' : '#d4a574' });
+      celebrate({ photo: hypePhotoFor(player), emoji: kick ? '🎯' : '📍', title: kick ? 'KICK-IN!' : 'STUCK IT', sub: `${lbName(player)} to ${v} ft on #${holeIdx + 1}`, confetti: kick, color: kick ? '#e0c060' : '#d4a574' });
       pushNotify(`${round.id}-${holeIdx}-ctp-${player}-${v}`, `🎯 ${lbName(player)} stuck it to ${v} ft`, `Closest to the pin on #${holeIdx + 1} · ${shortCourse(round)}`);
     }
   };
@@ -4858,6 +4881,7 @@ function announce(kind, player, holeIdx, round, extra = {}) {
     done: { sfx: 'cash', emoji: '🏁', title: 'ROUND IN THE BOOKS', sub: where, confetti: true, color: '#d4a574', push: [`🏁 ${round.name} is final`, 'Recap is ready in the app'] },
   }[kind];
   if (!K) return;
+  if (['ace', 'eagle', 'birdie'].includes(kind) && hypePhotoFor(player)) K.photo = hypePhotoFor(player);
   SFX.play(K.sfx);
   celebrate(K);
   if (K.push) pushNotify(`${round.id}-${holeIdx}-${player || ''}-${kind}-${extra.n || ''}`, K.push[0], K.push[1]);
@@ -4916,7 +4940,8 @@ function CelebrationLayer() {
       background: c.spotlight ? 'radial-gradient(circle at 50% 45%, rgba(255,240,200,0.25) 0, rgba(0,0,0,0.85) 45%)' : c.flash ? `radial-gradient(circle at 50% 45%, ${c.flash}99 0, rgba(0,0,0,0.88) 65%)` : 'rgba(0,0,0,0.55)', animation: 'celeIn 0.25s ease' }}>
       {c.confetti && <Confetti />}
       <div style={{ textAlign: 'center', animation: 'celePop 0.45s cubic-bezier(.2,1.6,.4,1)', position: 'relative' }}>
-        {c.video ? <CelebrationVideo src={c.video} />
+        {c.photo ? <img src={c.photo} alt="" style={{ height: 'min(52vh, 440px)', borderRadius: '18px', border: '3px solid #e0c060', boxShadow: '0 10px 40px rgba(0,0,0,0.6)', display: 'block', margin: '0 auto', animation: 'celePop 0.5s cubic-bezier(.2,1.6,.4,1)' }} />
+          : c.video ? <CelebrationVideo src={c.video} />
           : c.gif ? <img src={c.gif} alt="" style={{ width: 'min(86vw, 420px)', borderRadius: '16px', boxShadow: '0 10px 40px rgba(0,0,0,0.6)', display: 'block', margin: '0 auto' }} />
           : <div style={{ fontSize: '84px', lineHeight: 1 }}>{c.emoji}</div>}
         <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '44px', fontWeight: 700, color: c.color, textShadow: '0 4px 20px rgba(0,0,0,0.6)', marginTop: '6px' }}>{c.title}</div>
@@ -4946,7 +4971,7 @@ function LiveToasts({ scores, snakes, ctp, sideBets, ready }) {
   if (!toast) return null;
   return (
     <div onClick={() => setToast(null)} className="fade-in" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top) + 10px)', left: '12px', right: '12px', zIndex: 1250, maxWidth: '476px', margin: '0 auto', background: 'rgba(16, 41, 26, 0.97)', border: '1px solid #d4a574', borderRadius: '16px', padding: '12px 14px', display: 'flex', gap: '10px', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
-      {toast.icon === '💋' && duoCfg() ? <CelebrationVideo src={duoCfg().video} small /> : toast.icon === '🕺' && bragCfg()?.gif ? <img src={bragCfg().gif} alt="" style={{ width: '96px', borderRadius: '10px' }} /> : <span style={{ fontSize: '24px' }}>{toast.icon}</span>}
+      {hypeCfg() && ['🐦', '🦅', '🚨', '📍', '🧹'].includes(toast.icon) && toast.text.includes(lbName(hypeCfg().player)) ? <img src={hypeCfg().photo} alt="" style={{ width: '54px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} /> : toast.icon === '💋' && duoCfg() ? <CelebrationVideo src={duoCfg().video} small /> : toast.icon === '🕺' && bragCfg()?.gif ? <img src={bragCfg().gif} alt="" style={{ width: '96px', borderRadius: '10px' }} /> : <span style={{ fontSize: '24px' }}>{toast.icon}</span>}
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: '13px', fontWeight: 600 }}>{toast.text}</div>
         <div style={{ fontSize: '10px', opacity: 0.55 }}>{toast.where} · just now</div>

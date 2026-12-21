@@ -221,6 +221,8 @@ export const TRIPS = [
     brag: { player: 'Herby', club: '4 iron', claim: 220, quote: 'Bro, my NY 4 iron goes 220 though.', gifAt: 210, gif: '/herby-210.gif' },
     // When Herby and Limp Dick are partners and win a hole, the clip plays
     duo: { players: ['Herby', 'Marshall'], video: '/herby-ld-win.mp4' },
+    // Frosty's 2017 flashback pops up on his birdies, closest-to-the-pin leads and hole sweeps
+    hype: { player: 'Frosty', photo: '/frosty-hype.jpg' },
     gatorOU: { value: 5, defaultLine: 3.5 }, // per-round over/under on gator sightings, $ per opposing pick
     calcutta: { payouts: [0.7, 0.3], increment: 10 },
     expenseManager: 'Frosty', // logs hotels, meals, etc. — settled in the ledger's final payout // pot split for owners of 1st / 2nd in trip money
