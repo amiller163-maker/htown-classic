@@ -3984,7 +3984,9 @@ function HallOfFameView({ setView, trip }) {
               <div key={c.trip.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
                 <span style={{ fontSize: '12px' }}>{c.trip.name} <span style={{ opacity: 0.5, fontSize: '10px' }}>{c.trip.dates}</span></span>
                 <span style={{ fontSize: '12px', fontWeight: 700, color: '#d4a574', textAlign: 'right' }}>
-                  {c.winners.map(hof.nm).join(' & ')}{c.amount != null ? ' ' + fmtMoney(c.amount) : ''}{c.complete ? '' : ' · leading'}
+                  {c.complete
+                    ? <>{c.winners.map(hof.nm).join(' & ')}{c.amount != null ? ' ' + fmtMoney(c.amount) : ''}</>
+                    : <span style={{ color: '#8fc06e' }}>In progress{c.winners.length === 1 && c.amount > 0 ? ` · ${hof.nm(c.winners[0])} leads ${fmtMoney(c.amount)}` : ''}</span>}
                   {c.note && <div style={{ fontSize: '9px', fontWeight: 400, opacity: 0.6, fontStyle: 'italic' }}>{c.note}</div>}
                 </span>
               </div>
