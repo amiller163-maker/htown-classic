@@ -3853,7 +3853,34 @@ function computeHallOfFame(trips, data) {
   const life = {};
   const champs = [];
   const rec = {};
-  const better = (key, cand, lower) => { if (!rec[key] || (lower ? cand.v < rec[key].v : cand.v > rec[key].v)) rec[key] = cand; };
+  const better = (key, cand, lower) => {
+    const cur = rec[key];
+    if (!cur || (lower ? cand.v < cur.v : cand.v > cur.v)) rec[key] = { ...cand, ps: cand.p ? [cand.p] : [] };
+    else if (cand.v === cur.v && cand.p && !cur.ps.includes(cand.p)) { cur.ps.push(cand.p); cur.where = 'Tied · ' + cur.ps.length + ' players'; }
+  };
+  const lifeOf = (p) => (life[p] = life[p] || { money: 0, trips: 0, rounds: 0, snakes: 0, birdies: 0, eagles: 0, holes: 0, ctp: 0, titles: 0 });
+
+  // Archived trips (2024 – 2025): final standings and round scores from the Past Trips history.
+  // Money only counts where the trip has a final total; birdies / snakes weren't kept as counts.
+  [...PAST_TRIPS].reverse().forEach((t) => {
+    const hasMoney = t.championAmount != null;
+    (t.standings || []).forEach((st) => {
+      const L = lifeOf(st.player);
+      L.trips += 1;
+      if (hasMoney) L.money += st.total || 0;
+    });
+    const winners = (t.standings || []).filter((st) => st.place === 1).map((st) => st.player);
+    champs.push({ trip: { id: t.id, name: t.name, dates: t.dateLabel }, winners: winners.length ? winners : [t.champion], amount: hasMoney ? t.championAmount : null, note: t.championNote, complete: true });
+    if (hasMoney) (t.standings || []).forEach((st) => better('bigTrip', { p: st.player, v: st.total, where: `${t.name} · ${t.dateLabel}` }, false));
+    (t.rounds || []).forEach((r) => (r.scores || []).forEach((sc) => {
+      if (sc.gross == null) return;
+      lifeOf(sc.player).rounds += 1;
+      const where = `${r.course} · ${t.name} ${t.year}`;
+      better('bestGross', { p: sc.player, v: sc.gross, where }, true);
+      if (sc.net > 50) better('bestNet', { p: sc.player, v: sc.net, where }, true);
+    }));
+  });
+
   trips.forEach((t) => {
     const d = data[t.id];
     if (!d || Object.keys(d.scores || {}).length === 0) return;
@@ -3862,9 +3889,10 @@ function computeHallOfFame(trips, data) {
     const { totals } = computeTripTotals(d.scores, d.snakes, d.ctp, d.sideBets, d.locks, d.predictions);
     const complete = ROUNDS.every((r) => !!d.locks?.[r.id]);
     PLAYERS.forEach((p) => {
-      const L = (life[p] = life[p] || { money: 0, trips: 0, rounds: 0, snakes: 0, birdies: 0, eagles: 0, holes: 0, ctp: 0 });
+      const L = lifeOf(p);
       L.money += totals[p].total;
       L.trips += 1;
+      if (complete) better('bigTrip', { p, v: totals[p].total, where: `${t.name} · ${t.dates}` }, false);
     });
     const top = Math.max(...PLAYERS.map((p) => totals[p].total));
     champs.push({ trip: t, winners: PLAYERS.filter((p) => totals[p].total === top), amount: top, complete });
@@ -3904,6 +3932,8 @@ function computeHallOfFame(trips, data) {
     const gTotal = Object.values(d.gators || {}).reduce((s, g) => s + (g?.n || 0), 0);
     if (gTotal) better('gators', { p: null, v: gTotal, where: t.name }, false);
   });
+  champs.filter((c) => c.complete).forEach((c) => c.winners.forEach((w) => { lifeOf(w).titles += 1; }));
+  champs.reverse(); // newest first
   return { life, champs, rec, nm };
 }
 
@@ -3932,7 +3962,7 @@ function HallOfFameView({ setView, trip }) {
     <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '10px' }}>
       <div style={{ fontSize: '9px', letterSpacing: '0.8px', opacity: 0.6 }}>{icon} {label}</div>
       <div style={{ fontSize: '18px', fontWeight: 700, color: '#d4a574', marginTop: '2px' }}>{fmt(r)}</div>
-      <div style={{ fontSize: '11px' }}>{r.p ? hof.nm(r.p) : ''}</div>
+      <div style={{ fontSize: '11px' }}>{(r.ps || []).map(hof.nm).join(' & ')}</div>
       <div style={{ fontSize: '9px', opacity: 0.5 }}>{r.where}</div>
     </div>
   );
@@ -3953,18 +3983,22 @@ function HallOfFameView({ setView, trip }) {
             {hof.champs.map((c) => (
               <div key={c.trip.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
                 <span style={{ fontSize: '12px' }}>{c.trip.name} <span style={{ opacity: 0.5, fontSize: '10px' }}>{c.trip.dates}</span></span>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#d4a574' }}>{c.winners.map(hof.nm).join(' & ')} {fmtMoney(c.amount)}{c.complete ? '' : ' · leading'}</span>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#d4a574', textAlign: 'right' }}>
+                  {c.winners.map(hof.nm).join(' & ')}{c.amount != null ? ' ' + fmtMoney(c.amount) : ''}{c.complete ? '' : ' · leading'}
+                  {c.note && <div style={{ fontSize: '9px', fontWeight: 400, opacity: 0.6, fontStyle: 'italic' }}>{c.note}</div>}
+                </span>
               </div>
             ))}
           </div>
           <div style={cardStyle()}>
             <div style={{ ...cardTitle(), marginBottom: '8px' }}>💵 LIFETIME</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr repeat(5, 1fr)', gap: '4px', fontSize: '9px', opacity: 0.55, marginBottom: '4px' }}>
-              <div>PLAYER</div><div style={{ textAlign: 'center' }}>TRIPS</div><div style={{ textAlign: 'center' }}>RDS</div><div style={{ textAlign: 'center' }}>🐦</div><div style={{ textAlign: 'center' }}>🐍</div><div style={{ textAlign: 'right' }}>$</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr repeat(6, 1fr)', gap: '4px', fontSize: '9px', opacity: 0.55, marginBottom: '4px' }}>
+              <div>PLAYER</div><div style={{ textAlign: 'center' }}>🏆</div><div style={{ textAlign: 'center' }}>TRIPS</div><div style={{ textAlign: 'center' }}>RDS</div><div style={{ textAlign: 'center' }}>🐦</div><div style={{ textAlign: 'center' }}>🐍</div><div style={{ textAlign: 'right' }}>$</div>
             </div>
             {Object.entries(hof.life).sort((a, b) => b[1].money - a[1].money).map(([p, L]) => (
-              <div key={p} style={{ display: 'grid', gridTemplateColumns: '1.3fr repeat(5, 1fr)', gap: '4px', fontSize: '12px', padding: '5px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
+              <div key={p} style={{ display: 'grid', gridTemplateColumns: '1.3fr repeat(6, 1fr)', gap: '4px', fontSize: '12px', padding: '5px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
                 <div>{hof.nm(p)}</div>
+                <div style={{ textAlign: 'center', color: '#d4a574', fontWeight: 700 }}>{L.titles || '—'}</div>
                 <div style={{ textAlign: 'center' }}>{L.trips}</div>
                 <div style={{ textAlign: 'center' }}>{L.rounds}</div>
                 <div style={{ textAlign: 'center' }}>{L.birdies + L.eagles}</div>
@@ -3972,6 +4006,7 @@ function HallOfFameView({ setView, trip }) {
                 <div style={{ textAlign: 'right', fontWeight: 700, color: L.money >= 0 ? '#8fc06e' : '#e07070' }}>{fmtMoney(L.money)}</div>
               </div>
             ))}
+            <div style={{ fontSize: '9px', opacity: 0.5, marginTop: '6px' }}>Rounds and titles go back to 2024. Money counts Arcadia Bluffs and every trip since; 🐦 and 🐍 are tracked from Big Cedar on.</div>
           </div>
           <div style={cardStyle()}>
             <div style={{ ...cardTitle(), marginBottom: '8px' }}>📜 RECORD BOOK</div>
@@ -3982,6 +4017,7 @@ function HallOfFameView({ setView, trip }) {
               {recCard('🐍', 'MOST SNAKES, ONE ROUND', hof.rec.snakes, (r) => r.v)}
               {recCard('⏱', 'SLOWEST SWING', hof.rec.slowSwing, (r) => `${r.v}s`)}
               {recCard('🐊', 'MOST GATORS, ONE TRIP', hof.rec.gators, (r) => r.v)}
+              {recCard('💰', 'BIGGEST TRIP WIN', hof.rec.bigTrip, (r) => fmtMoney(r.v))}
             </div>
           </div>
         </>
