@@ -77,7 +77,7 @@ function VsDivider() {
 const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
 
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
-let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, patch: () => {} };
+let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, patch: () => {} };
 
 // ============= MARSH OVER/UNDER =============
 // Every hole, the other players can take the over or under on the pledge making double bogey
@@ -305,6 +305,7 @@ export default function HerbtownClassic() {
   const [photos, setPhotos] = useState({});
   const [calcutta, setCalcutta] = useState({});
   const [quotes, setQuotes] = useState({});
+  const [expenses, setExpenses] = useState({});
   const [view, setView] = useState('home');
 
   // Database path for this trip (Big Cedar lives at the root, newer trips under trips/<id>)
@@ -314,7 +315,7 @@ export default function HerbtownClassic() {
     if (id === tripId) return;
     localStorage.setItem('herbtown-trip', id);
     setLoading(true);
-    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({}); setGators({}); setPhotos({}); setCalcutta({}); setQuotes({});
+    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({}); setGators({}); setPhotos({}); setCalcutta({}); setQuotes({}); setExpenses({});
     setRoundIdx(0);
     setView('home');
     setTripId(id);
@@ -337,6 +338,7 @@ export default function HerbtownClassic() {
       subscribe(dbPath('photos'), (v) => setPhotos(v || {})),
       subscribe(dbPath('calcutta'), (v) => setCalcutta(v || {})),
       subscribe(dbPath('quotes'), (v) => setQuotes(v || {})),
+      subscribe(dbPath('expenses'), (v) => setExpenses(v || {})),
     ];
     return () => unsubs.forEach((u) => u());
   }, [tripId]);
@@ -356,7 +358,7 @@ export default function HerbtownClassic() {
 
   // Write one value deep inside a collection (e.g. scores/<round>/<hole>/<player>) so two
   // phones entering scores at once never overwrite each other's holes.
-  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin, gators: setGators, photos: setPhotos, calcutta: setCalcutta, quotes: setQuotes };
+  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin, gators: setGators, photos: setPhotos, calcutta: setCalcutta, quotes: setQuotes, expenses: setExpenses };
   const patch = async (key, parts, value) => {
     const setIn = (obj, [head, ...rest]) => {
       const base = Array.isArray(obj) ? Object.assign({}, obj) : { ...(obj || {}) };
@@ -393,7 +395,7 @@ export default function HerbtownClassic() {
     await write(dbPath('photos'), null);
   };
 
-  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, patch };
+  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, patch };
 
   if (loading) {
     return (
@@ -653,6 +655,8 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
 
       {/* Trip Standings */}
       <TripStandings scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />
+
+      {trip.status !== 'past' && <ExpensesCard />}
 
       {calcuttaCfg() && <CalcuttaCard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />}
 
@@ -3844,6 +3848,133 @@ function QuoteBox() {
   );
 }
 
+
+// ---------- trip expenses (management fees) ----------
+// Hotels, meals, carts, caddies... whoever fronted it gets paid back by everyone it's split with.
+// Only the ledger's final settlement uses these; standings, odds and the Hall of Fame stay golf-only.
+const expenseList = () => Object.entries(EXTRAS.expenses || {}).map(([id, e]) => ({ id, ...e })).filter((e) => e && e.amount > 0).sort((a, b) => Number(a.id) - Number(b.id));
+function expenseSummary() {
+  const paid = zeroMap(), share = zeroMap();
+  const debts = [];
+  expenseList().forEach((e) => {
+    const split = (e.split || PLAYERS).filter((p) => PLAYERS.includes(p));
+    if (!PLAYERS.includes(e.paidBy) || split.length === 0) return;
+    paid[e.paidBy] += e.amount;
+    split.forEach((p) => {
+      share[p] += e.amount / split.length;
+      if (p !== e.paidBy) debts.push({ from: p, to: e.paidBy, amount: e.amount / split.length });
+    });
+  });
+  const total = PLAYERS.reduce((sum, p) => sum + paid[p], 0);
+  return { paid, share, debts, total, net: Object.fromEntries(PLAYERS.map((p) => [p, paid[p] - share[p]])) };
+}
+// Golf debts + expense debts, netted pairwise
+function withExpenses(debts) {
+  const all = {};
+  PLAYERS.forEach((p) => { all[p] = {}; PLAYERS.forEach((q) => { if (p !== q) all[p][q] = debts[p]?.[q] || 0; }); });
+  expenseSummary().debts.forEach(({ from, to, amount }) => { all[from][to] += amount; });
+  const net = {};
+  PLAYERS.forEach((p) => { net[p] = {}; PLAYERS.forEach((q) => { if (p !== q) net[p][q] = 0; }); });
+  for (let i = 0; i < PLAYERS.length; i++) for (let j = i + 1; j < PLAYERS.length; j++) {
+    const a = PLAYERS[i], b = PLAYERS[j];
+    const d = all[a][b] - all[b][a];
+    if (d > 0) net[a][b] = d; else if (d < 0) net[b][a] = -d;
+  }
+  return { debts: all, netDebts: net };
+}
+
+function ExpensesCard() {
+  const manager = TRIP.expenseManager || PLAYERS[0];
+  const [open, setOpen] = useState(false);
+  const [desc, setDesc] = useState('');
+  const [amount, setAmount] = useState('');
+  const [paidBy, setPaidBy] = useState(manager);
+  const [split, setSplit] = useState(PLAYERS);
+  const list = expenseList();
+  const sum = expenseSummary();
+  const toggle = (p) => setSplit(split.includes(p) ? split.filter((x) => x !== p) : [...split, p]);
+  const add = () => {
+    const amt = Math.round(parseFloat(amount) * 100) / 100;
+    if (!desc.trim() || !(amt > 0) || split.length === 0) return;
+    const id = Date.now();
+    EXTRAS.patch('expenses', [id], { desc: desc.trim(), amount: amt, paidBy, split, ts: id });
+    setDesc(''); setAmount('');
+  };
+  const remove = (e) => { if (confirm(`Delete "${e.desc}" ($${e.amount})?`)) EXTRAS.patch('expenses', [e.id], null); };
+  const inputStyle = { padding: '10px', background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(212, 165, 116, 0.35)', color: '#f4ead5', fontSize: '13px' };
+  return (
+    <div style={cardStyle('rgba(143, 192, 110, 0.45)')}>
+      <button onClick={() => setOpen(!open)} style={{ width: '100%', background: 'transparent', border: 'none', color: '#f4ead5', padding: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={cardTitle('#8fc06e')}>🧾 {lbName(manager).toUpperCase()}'S MANAGEMENT FEES</span>
+        <span style={{ fontSize: '11px', opacity: 0.75 }}>{sum.total ? `$${Math.round(sum.total)} · ${list.length} item${list.length === 1 ? '' : 's'}` : 'hotels, meals, etc.'} {open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div style={{ marginTop: '10px' }}>
+          <div style={{ fontSize: '10px', opacity: 0.65, lineHeight: 1.5, marginBottom: '10px' }}>
+            Log what someone fronted for the group. It's split evenly across whoever's checked and settles in the ledger's final payout. Not part of the golf money or the Hall of Fame.
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: '6px' }}>
+            <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Airbnb, Wed dinner, carts…" style={inputStyle} />
+            <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="$" inputMode="decimal" type="number" style={inputStyle} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', marginTop: '8px' }}>
+            <span style={{ fontSize: '9px', opacity: 0.6, width: '52px' }}>PAID BY</span>
+            {PLAYERS.map((p) => <button key={p} onClick={() => setPaidBy(p)} style={{ ...pillBtn(paidBy === p, '#8fc06e'), padding: '5px 8px' }}>{lbName(p)}</button>)}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', marginTop: '6px' }}>
+            <span style={{ fontSize: '9px', opacity: 0.6, width: '52px' }}>SPLIT</span>
+            {PLAYERS.map((p) => <button key={p} onClick={() => toggle(p)} style={{ ...pillBtn(split.includes(p), '#8fc06e'), padding: '5px 8px' }}>{split.includes(p) ? '✓ ' : ''}{lbName(p)}</button>)}
+          </div>
+          <button onClick={add} disabled={!desc.trim() || !(parseFloat(amount) > 0) || split.length === 0}
+            style={{ ...pillBtn(true, '#8fc06e'), width: '100%', padding: '11px', marginTop: '8px', opacity: desc.trim() && parseFloat(amount) > 0 && split.length ? 1 : 0.4 }}>
+            ADD EXPENSE{parseFloat(amount) > 0 && split.length ? ` · $${(parseFloat(amount) / split.length).toFixed(2)} each` : ''}
+          </button>
+          {list.length > 0 && (
+            <div style={{ marginTop: '12px' }}>
+              {list.map((e) => (
+                <div key={e.id} style={{ display: 'flex', alignItems: 'baseline', gap: '8px', padding: '6px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: '12px' }}>{e.desc}</div>
+                    <div style={{ fontSize: '9px', opacity: 0.55 }}>{lbName(e.paidBy)} paid · split {(e.split || PLAYERS).length === PLAYERS.length ? 'everyone' : (e.split || []).map(lbName).join(', ')}</div>
+                  </div>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#d4a574' }}>${e.amount}</span>
+                  <button onClick={() => remove(e)} style={{ background: 'transparent', border: 'none', color: 'rgba(196, 75, 75, 0.8)', fontSize: '13px' }}>×</button>
+                </div>
+              ))}
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${PLAYERS.length}, 1fr)`, gap: '6px', marginTop: '10px', textAlign: 'center' }}>
+                {PLAYERS.map((p) => (
+                  <div key={p} style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '6px 2px' }}>
+                    <div style={{ fontSize: '9px', opacity: 0.6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lbName(p)}</div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: sum.net[p] >= 0 ? '#8fc06e' : '#e07070' }}>{fmtMoney(sum.net[p])}</div>
+                    <div style={{ fontSize: '8px', opacity: 0.5 }}>share ${Math.round(sum.share[p])}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ExpensesLedgerCard() {
+  const sum = expenseSummary();
+  if (!sum.total) return null;
+  return (
+    <div style={{ ...cardStyle('rgba(143, 192, 110, 0.45)'), marginTop: '24px', marginBottom: 0 }}>
+      <div style={{ ...cardTitle('#8fc06e'), marginBottom: '8px' }}>🧾 TRIP EXPENSES · ${Math.round(sum.total)}</div>
+      {PLAYERS.map((p) => (
+        <div key={p} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '4px 0' }}>
+          <span>{lbName(p)} <span style={{ opacity: 0.5, fontSize: '10px' }}>paid ${Math.round(sum.paid[p])} · share ${Math.round(sum.share[p])}</span></span>
+          <span style={{ fontWeight: 700, color: sum.net[p] >= 0 ? '#8fc06e' : '#e07070' }}>{fmtMoney(sum.net[p])}</span>
+        </div>
+      ))}
+      <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '6px' }}>Included in the settlement below. Golf standings above don't include expenses.</div>
+    </div>
+  );
+}
+
 // ---------- hall of fame ----------
 const HOF_KEYS = ['scores', 'snakes', 'ctp', 'sideBets', 'locks', 'predictions', 'ou', 'swings', 'gators', 'pledge', 'calcutta'];
 function computeHallOfFame(trips, data) {
@@ -3885,7 +4016,7 @@ function computeHallOfFame(trips, data) {
     const d = data[t.id];
     if (!d || Object.keys(d.scores || {}).length === 0) return;
     activateTrip(t);
-    EXTRAS = { ...EXTRAS, ou: d.ou, swings: d.swings, gators: d.gators, pledge: d.pledge, locks: d.locks, calcutta: d.calcutta, photos: {}, quotes: {} };
+    EXTRAS = { ...EXTRAS, ou: d.ou, swings: d.swings, gators: d.gators, pledge: d.pledge, locks: d.locks, calcutta: d.calcutta, photos: {}, quotes: {}, expenses: {} };
     const { totals } = computeTripTotals(d.scores, d.snakes, d.ctp, d.sideBets, d.locks, d.predictions);
     const complete = ROUNDS.every((r) => !!d.locks?.[r.id]);
     PLAYERS.forEach((p) => {
@@ -5897,7 +6028,9 @@ function computeRoundResults(round, scores, snakes, ctp) {
 
 // ============= SUMMARY VIEW =============
 function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setView }) {
-  const { totals, debts, netDebts, tripComplete } = computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions);
+  const golf = computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions);
+  const { totals, tripComplete } = golf;
+  const { debts, netDebts } = withExpenses(golf.debts);
   const maxTotal = Math.max(...PLAYERS.map((p) => totals[p].total));
 
   return (
@@ -5991,6 +6124,8 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
           </div>
         );
       })}
+
+      <ExpensesLedgerCard />
 
       {/* Settlements section */}
       <Settlements debts={debts} netDebts={netDebts} />
