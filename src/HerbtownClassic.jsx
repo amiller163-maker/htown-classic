@@ -1035,7 +1035,22 @@ function PledgeVoteCard({ round, scores }) {
     if (!finished) return;
     if (votes[voter] === v) { EXTRAS.patch('pledge', ['votes', round.id, voter], null); return; }
     const word = v === 'pass' ? 'PASS' : 'BLACKBALL';
-    if (confirm(voter + ': vote ' + word + ' on ' + player + ' for ' + round.name + '?')) EXTRAS.patch('pledge', ['votes', round.id, voter], v);
+    if (!confirm(voter + ': vote ' + word + ' on ' + player + ' for ' + round.name + '?')) return;
+    const wasBalled = verdict === 'blackball';
+    const wasFailed = pledgeStatus().status === 'failed';
+    EXTRAS.patch('pledge', ['votes', round.id, voter], v);
+    // "Sorry Marsh, it's just these 3": the photo comes out when he gets blackballed
+    const sf = TRIP.pledgeFail;
+    if (!sf || v !== 'blackball' || wasBalled) return;
+    const after = { ...votes, [voter]: v };
+    const balls = voters.filter((q) => after[q] === 'blackball').length;
+    if (balls < Math.floor(voters.length / 2) + 1) return;
+    const roundsBalled = ROUNDS.filter((r) => (r.id === round.id ? true : roundVerdict(r.id).verdict === 'blackball')).length;
+    const out = !wasFailed && roundsBalled >= Math.floor(ROUNDS.length / 2) + 1;
+    lastLocalCelebration = Date.now() + 3000;
+    SFX.play('trombone');
+    celebrate({ photo: sf.photo, title: out ? 'BLACKBALLED' : sf.title, sub: out ? `${sf.sub} For good.` : sf.sub, color: '#c44b4b', spotlight: true, ms: 5000 });
+    pushNotify(`${round.id}-blackball`, `⚫ ${lbName(player)} got blackballed${out ? ' for good' : ''}`, `${sf.title}. ${sf.sub} · ${round.name}`);
   };
   const border = verdict === 'pass' ? '#6b9e4e' : verdict === 'blackball' ? '#c44b4b' : 'rgba(192, 144, 208, 0.6)';
 
@@ -3318,7 +3333,7 @@ function buildFeed(scores, snakes, ctp, sideBets) {
     if (TRIP.pledge) {
       const v = roundVerdict(round.id);
       if (v.verdict === 'pass') add(at(ri, 98, 0), '🗳', `${lbName(TRIP.pledge)} survived the vote (${v.pass}–${v.ball})`, where);
-      if (v.verdict === 'blackball') add(at(ri, 98, 0), '⚫', `${lbName(TRIP.pledge)} got blackballed (${v.ball}–${v.pass})`, where);
+      if (v.verdict === 'blackball') add(at(ri, 98, 0), '⚫', `${lbName(TRIP.pledge)} got blackballed (${v.ball}–${v.pass})${TRIP.pledgeFail?.wire ? '. ' + TRIP.pledgeFail.wire : ''}`, where);
     }
   });
   // Before the first tee: calcutta bids and new quotes
@@ -5019,7 +5034,7 @@ function LiveToasts({ scores, snakes, ctp, sideBets, ready }) {
   if (!toast) return null;
   return (
     <div onClick={() => setToast(null)} className="fade-in" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top) + 10px)', left: '12px', right: '12px', zIndex: 1250, maxWidth: '476px', margin: '0 auto', background: 'rgba(16, 41, 26, 0.97)', border: '1px solid #d4a574', borderRadius: '16px', padding: '12px 14px', display: 'flex', gap: '10px', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
-      {toast.icon === '🙈' && shamePlayers().some((q) => toast.text.includes(lbName(q))) ? <CelebrationVideo src={TRIP.shame[shamePlayers().find((q) => toast.text.includes(lbName(q)))].video} small /> : hypeCfg() && ['🐦', '🦅', '🚨', '📍', '🧹'].includes(toast.icon) && hypePlayers().some((q) => toast.text.includes(lbName(q))) ? <img src={hypePhotoFor(hypePlayers().find((q) => toast.text.includes(lbName(q))))} alt="" style={{ width: '54px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} /> : duoByIcon(toast.icon) ? (duoByIcon(toast.icon).video ? <CelebrationVideo src={duoByIcon(toast.icon).video} small /> : <img src={duoByIcon(toast.icon).photos[0]} alt="" style={{ width: '72px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} />) : toast.icon === '🕺' && bragCfg()?.gif ? <img src={bragCfg().gif} alt="" style={{ width: '96px', borderRadius: '10px' }} /> : <span style={{ fontSize: '24px' }}>{toast.icon}</span>}
+      {toast.icon === '⚫' && TRIP.pledgeFail ? <img src={TRIP.pledgeFail.photo} alt="" style={{ width: '54px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} /> : toast.icon === '🙈' && shamePlayers().some((q) => toast.text.includes(lbName(q))) ? <CelebrationVideo src={TRIP.shame[shamePlayers().find((q) => toast.text.includes(lbName(q)))].video} small /> : hypeCfg() && ['🐦', '🦅', '🚨', '📍', '🧹'].includes(toast.icon) && hypePlayers().some((q) => toast.text.includes(lbName(q))) ? <img src={hypePhotoFor(hypePlayers().find((q) => toast.text.includes(lbName(q))))} alt="" style={{ width: '54px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} /> : duoByIcon(toast.icon) ? (duoByIcon(toast.icon).video ? <CelebrationVideo src={duoByIcon(toast.icon).video} small /> : <img src={duoByIcon(toast.icon).photos[0]} alt="" style={{ width: '72px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} />) : toast.icon === '🕺' && bragCfg()?.gif ? <img src={bragCfg().gif} alt="" style={{ width: '96px', borderRadius: '10px' }} /> : <span style={{ fontSize: '24px' }}>{toast.icon}</span>}
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: '13px', fontWeight: 600 }}>{toast.text}</div>
         <div style={{ fontSize: '10px', opacity: 0.55 }}>{toast.where} · just now</div>

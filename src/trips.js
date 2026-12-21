@@ -244,6 +244,8 @@ export const TRIPS = [
     dbPrefix: 'trips/streamsong_2027',
     players: ['Frosty', 'Herby', 'Carlos', 'Marshall'],
     pledge: 'Marshall',
+    // When the brothers blackball him: the original three, on the beach
+    pledgeFail: { photo: '/sorry-marsh.jpg', title: 'SORRY MARSH', sub: "It's just these 3.", wire: "Sorry Marsh, it's just these 3" },
     // Graded every hole: ✓ / ✗ per item, rolled up into his report card
     pledgeCriteria: [
       { id: 'pace', icon: '🏃', label: 'Kept pace of play' },
