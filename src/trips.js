@@ -62,9 +62,11 @@ export const COURSES = {
       Silver: [350, 375, 145, 500, 395, 290, 145, 405, 530, 365, 320, 120, 420, 440, 280, 155, 340, 500],
       Gold: [290, 310, 100, 410, 300, 225, 130, 350, 410, 305, 225, 90, 365, 390, 200, 105, 240, 410],
     },
-    // No official Silver/Gold combo on Bone Valley's card — the hole card shows both yardages (Silver–Gold)
     comboForwardHoles: {
       'Black/Silver': [1, 2, 5, 6, 8, 10, 13, 16],
+      // Not on Bone Valley's card. Group rule: back tee (Silver) on the 9 easiest holes,
+      // forward tee (Gold) on the 9 hardest (handicap index 1–9).
+      'Silver/Gold': [1, 2, 4, 5, 8, 10, 13, 17, 18],
     },
   },
 };
