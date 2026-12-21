@@ -4988,7 +4988,7 @@ function CelebrationLayer() {
           : c.video ? <CelebrationVideo src={c.video} />
           : c.gif ? <img src={c.gif} alt="" style={{ width: 'min(86vw, 420px)', borderRadius: '16px', boxShadow: '0 10px 40px rgba(0,0,0,0.6)', display: 'block', margin: '0 auto' }} />
           : <div style={{ fontSize: '84px', lineHeight: 1 }}>{c.emoji}</div>}
-        <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '44px', fontWeight: 700, color: c.color, textShadow: '0 4px 20px rgba(0,0,0,0.6)', marginTop: '6px' }}>{c.title}</div>
+        <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: (c.title || '').length > 10 ? 'min(44px, 10vw)' : '44px', fontWeight: 700, color: c.color, textShadow: '0 4px 20px rgba(0,0,0,0.6)', marginTop: '6px', maxWidth: '94vw', lineHeight: 1.1 }}>{c.title}</div>
         <div style={{ fontSize: '15px', marginTop: '4px', textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>{c.sub}</div>
       </div>
     </div>

@@ -219,12 +219,13 @@ export const TRIPS = [
     coords: { lat: 27.6556, lon: -81.9512 }, // Streamsong Resort, for the tee-time forecast
     // Herby swears his 4 iron goes 220. Every one gets logged.
     brag: { player: 'Herby', club: '4 iron', claim: 220, quote: 'Bro, my NY 4 iron goes 220 though.', gifAt: 210, gif: '/herby-210.gif', shameUnder: 160 },
-    // Partners who win a hole together: Herby + Limp Dick get the cart clip (Friday),
-    // Frosty + Herby and Carlos + Limp Dick get one of their photos (Thursday)
+    // Partners who win a hole together. Thursday: Frosty + Herby and Carlos + Limp Dick get
+    // their photos. Friday: Herby + Limp Dick get the cart clip, Frosty + Carlos their photos.
     duos: [
       { players: ['Herby', 'Marshall'], video: '/herby-ld-win.mp4', icon: '💋' },
       { players: ['Frosty', 'Herby'], photos: ['/frosty-herby-1.jpg', '/frosty-herby-2.jpg'], icon: '🤙', title: 'THE BOYS', color: '#e0c060' },
       { players: ['Carlos', 'Marshall'], photos: ['/carlos-ld-1.jpg', '/carlos-ld-2.jpg', '/carlos-ld-3.jpg', '/carlos-ld-4.jpg'], icon: '🍻', title: 'TAG TEAM', color: '#70b0e0' },
+      { players: ['Frosty', 'Carlos'], photos: ['/frosty-carlos-1.jpg', '/frosty-carlos-2.jpg', '/frosty-carlos-3.jpg'], icon: '🦜', title: 'PARROT HEADS', color: '#60c090' },
     ],
     // Herby's swing-and-miss plays on his double bogeys (or worse) and any 4 iron under 160
     shame: { Herby: { video: '/herby-whiff.mp4', overPar: 2 } },
