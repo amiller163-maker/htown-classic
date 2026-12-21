@@ -77,7 +77,7 @@ function VsDivider() {
 const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
 
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
-let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, awards: {}, sideBets: {}, patch: () => {} };
+let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, awards: {}, sideBets: {}, brag: {}, patch: () => {} };
 
 // ============= MARSH OVER/UNDER =============
 // Every hole, the other players can take the over or under on the pledge making double bogey
@@ -307,6 +307,7 @@ export default function HerbtownClassic() {
   const [quotes, setQuotes] = useState({});
   const [expenses, setExpenses] = useState({});
   const [awards, setAwards] = useState({});
+  const [brag, setBrag] = useState({});
   const [view, setView] = useState('home');
 
   // Database path for this trip (Big Cedar lives at the root, newer trips under trips/<id>)
@@ -316,7 +317,7 @@ export default function HerbtownClassic() {
     if (id === tripId) return;
     localStorage.setItem('herbtown-trip', id);
     setLoading(true);
-    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({}); setGators({}); setPhotos({}); setCalcutta({}); setQuotes({}); setExpenses({}); setAwards({});
+    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({}); setGators({}); setPhotos({}); setCalcutta({}); setQuotes({}); setExpenses({}); setAwards({}); setBrag({});
     setRoundIdx(0);
     setView('home');
     setTripId(id);
@@ -341,6 +342,7 @@ export default function HerbtownClassic() {
       subscribe(dbPath('quotes'), (v) => setQuotes(v || {})),
       subscribe(dbPath('expenses'), (v) => setExpenses(v || {})),
       subscribe(dbPath('awards'), (v) => setAwards(v || {})),
+      subscribe(dbPath('brag'), (v) => setBrag(v || {})),
     ];
     return () => unsubs.forEach((u) => u());
   }, [tripId]);
@@ -360,7 +362,7 @@ export default function HerbtownClassic() {
 
   // Write one value deep inside a collection (e.g. scores/<round>/<hole>/<player>) so two
   // phones entering scores at once never overwrite each other's holes.
-  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin, gators: setGators, photos: setPhotos, calcutta: setCalcutta, quotes: setQuotes, expenses: setExpenses, awards: setAwards };
+  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin, gators: setGators, photos: setPhotos, calcutta: setCalcutta, quotes: setQuotes, expenses: setExpenses, awards: setAwards, brag: setBrag };
   const patch = async (key, parts, value) => {
     const setIn = (obj, [head, ...rest]) => {
       const base = Array.isArray(obj) ? Object.assign({}, obj) : { ...(obj || {}) };
@@ -397,7 +399,7 @@ export default function HerbtownClassic() {
     await write(dbPath('photos'), null);
   };
 
-  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, awards, sideBets, patch };
+  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, awards, sideBets, brag, patch };
 
   if (loading) {
     return (
@@ -668,6 +670,8 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
       <GhinReminder scores={scores} setRoundIdx={setRoundIdx} setView={setView} />
 
       {trip.pledge && <PledgeMeter compact onClick={() => { setView('pledge'); window.scrollTo(0, 0); }} />}
+
+      <BragHomeCard />
 
       {/* Trip Standings */}
       <TripStandings scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />
@@ -1891,6 +1895,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
       {TRIP.swingTimer && <SwingTimer round={round} currentHole={currentHole} />}
 
       {gatorCfg() && <GatorCard round={round} scores={scores} />}
+      {bragCfg() && <BragCard round={{ ...round, _hole: currentHole + 1 }} />}
 
       {ghinEnabled() && <GhinCard round={round} scores={scores} />}
 
@@ -3240,6 +3245,9 @@ function buildFeed(scores, snakes, ctp, sideBets) {
     }
     const gn = EXTRAS.gators?.[round.id]?.n || 0;
     if (gn) add(at(ri, 99, 0), '🐊', `${gn} gator${gn > 1 ? 's' : ''} spotted`, where);
+    const bc = bragCfg();
+    if (bc) bragShots(round.id).forEach((x) => add(at(ri, (x.hole || 1) - 1, 5) + (x.ts % 97) / 100, x.yds >= bc.claim ? '🤯' : '📏',
+      x.yds >= bc.claim ? `${lbName(bc.player)}'s ${bc.club} actually went ${x.yds}` : x.yds === 0 ? `${lbName(bc.player)} chunked the ${bc.club}` : `${lbName(bc.player)}'s "${bc.claim}" ${bc.club}: ${x.yds} yds`, where));
     if (TRIP.pledge) {
       const v = roundVerdict(round.id);
       if (v.verdict === 'pass') add(at(ri, 98, 0), '🗳', `${lbName(TRIP.pledge)} survived the vote (${v.pass}–${v.ball})`, where);
@@ -3251,8 +3259,9 @@ function buildFeed(scores, snakes, ctp, sideBets) {
   Object.entries(EXTRAS.calcutta?.lots || {}).forEach(([p, lot]) => {
     if (lot?.owner) add(pre(lot.ts), '💰', `${lbName(lot.owner)} leads the bidding on ${lbName(p)} at $${lot.amount}`, 'Calcutta');
   });
+  // New quotes are announced but never shown: they stay sealed until they pop up on a sticker, recap or award
   Object.entries(EXTRAS.quotes || {}).forEach(([p, qs]) => Object.values(qs || {}).forEach((q) => {
-    if (q?.text) add(pre(q.ts), '💬', `${lbName(p)}: "${q.text}"`, 'New quote');
+    if (q?.text) add(pre(q.ts), '🤫', `Someone sealed a new ${lbName(p)} quote`, 'Quote vault');
   }));
   ev.sort((a, b) => b.k - a.k);
   return ev;
@@ -3846,19 +3855,22 @@ function QuoteBox() {
   const [who, setWho] = useState(TRIP.pledge || PLAYERS[0]);
   const [text, setText] = useState('');
   if (tripStarted()) return null;
-  const added = Object.entries(EXTRAS.quotes?.[who] || {}).sort((a, b) => Number(b[0]) - Number(a[0]));
+  const added = Object.keys(EXTRAS.quotes?.[who] || {}).length;
   const total = Object.values(EXTRAS.quotes || {}).reduce((s, q) => s + Object.keys(q || {}).length, 0);
+  const [sealed, setSealed] = useState(false);
   const save = () => {
     const t = text.trim().replace(/^["“]|["”]$/g, '');
     if (!t) return;
     EXTRAS.patch('quotes', [who, Date.now()], { text: t, ts: Date.now() });
     setText('');
+    setSealed(true);
+    setTimeout(() => setSealed(false), 2500);
   };
   return (
     <div style={cardStyle('rgba(192, 144, 208, 0.45)')}>
       <button onClick={() => setOpen(!open)} style={{ width: '100%', background: 'transparent', border: 'none', color: '#f4ead5', padding: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <span style={cardTitle('#c090d0')}>💬 ADD A QUOTE</span>
-        <span style={{ fontSize: '10px', opacity: 0.6 }}>{total ? `${total} added · ` : ''}open until {TRIP.dates.split('–')[0]} {open ? '▲' : '▼'}</span>
+        <span style={cardTitle('#c090d0')}>🤫 THE QUOTE VAULT</span>
+        <span style={{ fontSize: '10px', opacity: 0.6 }}>{total ? `${total} sealed · ` : ''}open until {TRIP.dates.split('–')[0]} {open ? '▲' : '▼'}</span>
       </button>
       {open && (
         <div style={{ marginTop: '10px' }}>
@@ -3873,23 +3885,122 @@ function QuoteBox() {
             style={{ width: '100%', padding: '10px', background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(192, 144, 208, 0.4)', color: '#f4ead5', fontSize: '13px', resize: 'none' }}
           />
           <button onClick={save} disabled={!text.trim()} style={{ ...pillBtn(true, '#c090d0'), width: '100%', padding: '10px', marginTop: '6px', opacity: text.trim() ? 1 : 0.4 }}>ADD TO {lbName(who).toUpperCase()}'S QUOTES</button>
-          {added.length > 0 && (
-            <div style={{ marginTop: '10px' }}>
-              {added.map(([k, q]) => (
-                <div key={k} style={{ display: 'flex', gap: '8px', alignItems: 'baseline', fontSize: '11px', padding: '4px 0', opacity: 0.85 }}>
-                  <span style={{ flex: 1, fontStyle: 'italic' }}>"{q.text}"</span>
-                  <button onClick={() => confirm('Delete this quote?') && EXTRAS.patch('quotes', [who, k], null)} style={{ background: 'transparent', border: 'none', color: 'rgba(196, 75, 75, 0.8)', fontSize: '12px' }}>×</button>
-                </div>
-              ))}
-            </div>
-          )}
-          <div style={{ fontSize: '9px', opacity: 0.5, marginTop: '6px' }}>New quotes show up on stickers, awards and round recaps. Built-in quotes stay as they are.</div>
+          {sealed && <div className="fade-in" style={{ fontSize: '12px', color: '#c090d0', textAlign: 'center', marginTop: '8px' }}>🔒 Sealed. Nobody sees it until it pops up.</div>}
+          <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '8px', textAlign: 'center' }}>{added ? `${added} sealed for ${lbName(who)}` : `Nothing sealed for ${lbName(who)} yet`}</div>
+          <div style={{ fontSize: '9px', opacity: 0.5, marginTop: '6px' }}>Quotes stay hidden. They pop up at random on snake stickers, round recaps and the nightly awards, and the full vault opens after the last putt.</div>
         </div>
       )}
     </div>
   );
 }
 
+
+
+// ---------- the brag: "my 4 iron goes 220" ----------
+const bragCfg = () => TRIP.brag || null;
+const vaultOpen = () => TRIP.status === 'past' || ROUNDS.every((r) => !!EXTRAS.locks?.[r.id]);
+function bragShots(roundId) {
+  const all = roundId ? { [roundId]: EXTRAS.brag?.[roundId] } : EXTRAS.brag || {};
+  return Object.entries(all).flatMap(([rid, list]) => Object.entries(list || {}).map(([ts, v]) => ({ rid, ts: Number(ts), ...v }))).filter((x) => x.yds != null).sort((a, b) => a.ts - b.ts);
+}
+function bragStats(shots) {
+  const cfg = bragCfg();
+  const n = shots.length;
+  const avg = n ? Math.round(shots.reduce((s, x) => s + x.yds, 0) / n) : null;
+  const best = n ? Math.max(...shots.map((x) => x.yds)) : null;
+  const made = shots.filter((x) => x.yds >= cfg.claim).length;
+  return { n, avg, best, made, short: avg != null ? cfg.claim - avg : null };
+}
+const bragVerdict = (yds, claim) => (yds >= claim ? 'HE WAS RIGHT?!' : yds === 0 ? 'CHUNKED IT' : claim - yds >= 40 ? 'NOT EVEN CLOSE' : claim - yds >= 20 ? 'NEW YORK DISTANCE' : 'CLOSE. STILL SHORT.');
+
+function BragMeter({ avg, best, claim }) {
+  const max = claim + 20;
+  const pct = (v) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
+  return (
+    <div style={{ position: 'relative', height: '44px', margin: '10px 0 2px' }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: '12px', height: '10px', borderRadius: '6px', background: 'rgba(244, 234, 213, 0.08)' }} />
+      {avg != null && <div style={{ position: 'absolute', left: 0, top: '12px', height: '10px', width: pct(avg), borderRadius: '6px', background: 'linear-gradient(90deg, #c44b4b, #d4a574)', transition: 'width 0.6s' }} />}
+      {best != null && <div title="longest" style={{ position: 'absolute', left: pct(best), top: '8px', width: '2px', height: '18px', background: '#8fc06e' }} />}
+      <div style={{ position: 'absolute', left: pct(claim), top: 0, transform: 'translateX(-50%)', textAlign: 'center' }}>
+        <div style={{ width: '2px', height: '28px', margin: '0 auto', background: '#e0c060', boxShadow: '0 0 8px #e0c060' }} />
+      </div>
+      <div style={{ position: 'absolute', left: pct(claim), top: '30px', transform: 'translateX(-50%)', fontSize: '9px', color: '#e0c060', letterSpacing: '0.6px', whiteSpace: 'nowrap' }}>THE CLAIM · {claim}</div>
+    </div>
+  );
+}
+
+function BragCard({ round }) {
+  const cfg = bragCfg();
+  const [open, setOpen] = useState(false);
+  if (!cfg || !PLAYERS.includes(cfg.player)) return null;
+  const locked = !!EXTRAS.locks?.[round.id];
+  const shots = bragShots(round.id);
+  const trip = bragStats(bragShots());
+  const last = shots[shots.length - 1];
+  const log = (yds, hole) => {
+    EXTRAS.patch('brag', [round.id, Date.now()], { yds, hole });
+    setOpen(false);
+    const short = cfg.claim - yds;
+    if (yds >= cfg.claim) { SFX.play('birdie'); celebrate({ emoji: '🤯', title: `${yds} YARDS`, sub: `${lbName(cfg.player)}'s ${cfg.club} actually got there`, confetti: true, color: '#8fc06e' }); }
+    else { SFX.play('trombone'); celebrate({ emoji: '📏', title: yds === 0 ? 'CHUNKED IT' : `${yds} YARDS`, sub: `${short} short of ${cfg.claim}. ${bragVerdict(yds, cfg.claim)}`, color: '#e07070' }); }
+    pushNotify(`${round.id}-brag-${Date.now()}`, yds >= cfg.claim ? `🤯 ${lbName(cfg.player)}'s ${cfg.club}: ${yds} yds` : `📏 ${lbName(cfg.player)}'s "220" ${cfg.club}: ${yds} yds`, yds >= cfg.claim ? 'Somebody check the wind' : `${short} yards short of the brag · ${shortCourse(round)}`);
+  };
+  const yards = [0, 150, 160, 170, 180, 185, 190, 195, 200, 205, 210, 215, 220, 230];
+  return (
+    <div style={cardStyle('rgba(224, 192, 96, 0.45)')}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <PlayerAvatar player={cfg.player} size={38} />
+        <div style={{ flex: 1 }}>
+          <div style={cardTitle('#e0c060')}>📏 THE {cfg.club.toUpperCase()} FILES</div>
+          <div style={{ fontSize: '11px', fontStyle: 'italic', opacity: 0.75, marginTop: '2px' }}>"{cfg.quote}"</div>
+        </div>
+      </div>
+      <BragMeter avg={trip.avg} best={trip.best} claim={cfg.claim} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', opacity: 0.85 }}>
+        <span>{trip.n ? <>Trip avg <b style={{ color: '#e07070' }}>{trip.avg}</b> · {trip.short > 0 ? `${trip.short} short` : 'he might be right'}</> : 'No evidence yet'}</span>
+        <span>{trip.made}/{trip.n} reached {cfg.claim}</span>
+      </div>
+      {last && <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '4px' }}>Last one: {last.yds === 0 ? 'chunked' : `${last.yds} yds`} on #{last.hole} · {bragVerdict(last.yds, cfg.claim).toLowerCase()}</div>}
+      {!locked && (open ? (
+        <div style={{ marginTop: '10px' }}>
+          <div style={{ fontSize: '10px', opacity: 0.6, marginBottom: '6px' }}>How far did it actually go?</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px' }}>
+            {yards.map((y) => (
+              <button key={y} onClick={() => log(y, round._hole || 1)} style={{ padding: '9px 0', borderRadius: '12px', fontSize: '13px', fontWeight: 700, background: y >= cfg.claim ? 'rgba(143, 192, 110, 0.18)' : 'rgba(244, 234, 213, 0.05)', border: `1px solid ${y >= cfg.claim ? '#8fc06e' : 'rgba(224, 192, 96, 0.35)'}`, color: '#f4ead5' }}>
+                {y === 0 ? '💩' : y === 230 ? '230+' : y}
+              </button>
+            ))}
+            <button onClick={() => setOpen(false)} style={{ padding: '9px 0', borderRadius: '12px', fontSize: '11px', background: 'transparent', border: '1px solid rgba(224, 192, 96, 0.25)', color: '#d4a574' }}>×</button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
+          <button onClick={() => setOpen(true)} style={{ ...pillBtn(true, '#e0c060'), flex: 1, padding: '10px' }}>🏌️ {lbName(cfg.player).toUpperCase()} HIT {cfg.club.toUpperCase()}</button>
+          {last && <button onClick={() => confirm('Undo the last ' + cfg.club + '?') && EXTRAS.patch('brag', [round.id, last.ts], null)} style={{ ...pillBtn(false, '#e0c060'), padding: '10px 12px' }}>UNDO</button>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BragHomeCard() {
+  const cfg = bragCfg();
+  if (!cfg || TRIP.status === 'past') return null;
+  const t = bragStats(bragShots());
+  return (
+    <div style={cardStyle('rgba(224, 192, 96, 0.45)')}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={cardTitle('#e0c060')}>📏 {lbName(cfg.player).toUpperCase()}'S {cfg.club.toUpperCase()} · CLAIMED {cfg.claim}</span>
+        <span style={{ fontSize: '10px', opacity: 0.6 }}>{t.n} on file</span>
+      </div>
+      <BragMeter avg={t.avg} best={t.best} claim={cfg.claim} />
+      <div style={{ fontSize: '12px' }}>
+        {t.n === 0 ? <span style={{ opacity: 0.7 }}>Waiting on the first one. Log it from the round screen.</span>
+          : <>Actual average <b style={{ color: '#e07070', fontSize: '15px' }}>{t.avg}</b>{t.short > 0 ? <> · <b>{t.short} yards</b> of pure confidence</> : ' · okay fine'} · longest {t.best}</>}
+      </div>
+    </div>
+  );
+}
 
 // ---------- trip expenses (management fees) ----------
 // Hotels, meals, carts, caddies... whoever fronted it gets paid back by everyone it's split with.
@@ -4032,7 +4143,7 @@ function ExpensesLedgerCard() {
 }
 
 // ---------- hall of fame ----------
-const HOF_KEYS = ['scores', 'snakes', 'ctp', 'sideBets', 'locks', 'predictions', 'ou', 'swings', 'gators', 'pledge', 'calcutta'];
+const HOF_KEYS = ['scores', 'snakes', 'ctp', 'sideBets', 'locks', 'predictions', 'ou', 'swings', 'gators', 'pledge', 'calcutta', 'brag'];
 function computeHallOfFame(trips, data) {
   const names = {};
   trips.forEach((t) => Object.assign(names, t.leaderboardNames || {}));
@@ -4078,7 +4189,7 @@ function computeHallOfFame(trips, data) {
     const d = data[t.id];
     if (!d || Object.keys(d.scores || {}).length === 0) return;
     activateTrip(t);
-    EXTRAS = { ...EXTRAS, ou: d.ou, swings: d.swings, gators: d.gators, pledge: d.pledge, locks: d.locks, calcutta: d.calcutta, photos: {}, quotes: {}, expenses: {}, sideBets: d.sideBets };
+    EXTRAS = { ...EXTRAS, ou: d.ou, swings: d.swings, gators: d.gators, pledge: d.pledge, locks: d.locks, calcutta: d.calcutta, photos: {}, quotes: {}, expenses: {}, sideBets: d.sideBets, brag: d.brag };
     const { totals } = computeTripTotals(d.scores, d.snakes, d.ctp, d.sideBets, d.locks, d.predictions);
     const complete = ROUNDS.every((r) => !!d.locks?.[r.id]);
     PLAYERS.forEach((p) => {
@@ -4393,10 +4504,12 @@ function PledgeView({ pledge, savePledge }) {
       <PledgeMeter />
       <PledgeTracker player={p} pledge={pledge} savePledge={savePledge} />
       <div style={cardStyle('rgba(192, 144, 208, 0.45)')}>
-        <div style={{ ...cardTitle('#c090d0'), marginBottom: '8px' }}>💬 THE COLLECTED WORKS · {quotes.length}</div>
-        {quotes.map((q, i) => (
+        <div style={{ ...cardTitle('#c090d0'), marginBottom: '8px' }}>{vaultOpen() ? '💬' : '🔒'} THE COLLECTED WORKS · {quotes.length}</div>
+        {vaultOpen() ? quotes.map((q, i) => (
           <div key={i} style={{ fontSize: '12px', fontStyle: 'italic', padding: '5px 0', borderTop: i ? '1px solid rgba(192, 144, 208, 0.15)' : 'none' }}>"{q}"</div>
-        ))}
+        )) : (
+          <div style={{ fontSize: '12px', opacity: 0.75, lineHeight: 1.5 }}>Sealed until the last putt drops. Until then they only come out one at a time, when you least expect it.</div>
+        )}
       </div>
     </div>
   );
@@ -4711,8 +4824,9 @@ function nightAwards(day, scores, snakes, ctp, sideBets) {
   const snakeKing = [...PLAYERS].sort((a, b) => snakesN[b] - snakesN[a])[0];
   const swings = rounds.flatMap((r) => Object.values(EXTRAS.swings?.[r.id] || {}));
   const slowest = swings.length ? Math.max(...swings.map((s) => s.secs)) : null;
+  const bragDay = bragCfg() ? bragStats(rounds.flatMap((r) => bragShots(r.id))) : null;
   const quote = seededPick(quotesFor(TRIP.pledge || PLAYERS[0]), 'night-' + day);
-  return { rounds, money, mvp: order[0], goat: order[order.length - 1], lowNet, blowup, snakeKing: snakesN[snakeKing] ? { p: snakeKing, n: snakesN[snakeKing] } : null, slowest, quote };
+  return { rounds, money, bragDay, mvp: order[0], goat: order[order.length - 1], lowNet, blowup, snakeKing: snakesN[snakeKing] ? { p: snakeKing, n: snakesN[snakeKing] } : null, slowest, quote };
 }
 const dayDone = (day, scores) => ROUNDS.filter((r) => dayOf(r) === day).every((r) => roundFinished(r, scores));
 
@@ -4749,6 +4863,7 @@ function AwardsCeremony({ day, scores, snakes, ctp, sideBets }) {
           {a.blowup && a.blowup.d >= 2 && row('💥', 'BLOW-UP OF THE DAY', a.blowup.p, `${a.blowup.g} on #${a.blowup.hole} ${a.blowup.where}`)}
           {a.snakeKing && row('🐍', 'SNAKE KING', a.snakeKing.p, `${a.snakeKing.n} snakes`)}
           {a.slowest && TRIP.swingTimer && row('⏱', 'SLOWEST SWING', TRIP.swingTimer.player, `${a.slowest}s`)}
+          {a.bragDay?.n > 0 && row('📏', `${bragCfg().club.toUpperCase()} REALITY CHECK`, bragCfg().player, `avg ${a.bragDay.avg} yds · claimed ${bragCfg().claim}`)}
           {VOTED_AWARDS.map((aw) => {
             const v = votes[aw.id] || {};
             const tally = zeroMap();
@@ -4852,6 +4967,19 @@ async function buildWrapSlides(scores, snakes, ctp, sideBets, locks, predictions
         slides.push(c);
       } catch (e) { /* skip a bad photo */ }
     }
+  }
+  // The 4-iron files
+  if (bragCfg() && bragShots().length) {
+    const cfg = bragCfg(), t = bragStats(bragShots());
+    const c = mk(), x = c.getContext('2d'); bg(x);
+    x.textAlign = 'center'; x.fillStyle = '#e0c060'; x.font = `700 30px ${SANS}`; x.fillText(`THE ${cfg.club.toUpperCase()} FILES`, W / 2, 230);
+    x.fillStyle = '#f4ead5'; x.font = `italic 600 46px ${SERIF}`;
+    wrapText(x, `"${cfg.quote}"`, W - 200).forEach((ln, i) => x.fillText(ln, W / 2, 340 + i * 58));
+    x.fillStyle = 'rgba(244,234,213,0.6)'; x.font = `500 30px ${SANS}`; x.fillText(`— ${lbName(cfg.player)}`, W / 2, 500);
+    x.fillStyle = '#e07070'; x.font = `800 220px ${SERIF}`; x.fillText(String(t.avg), W / 2, 820);
+    x.fillStyle = '#f4ead5'; x.font = `600 40px ${SANS}`; x.fillText('ACTUAL AVERAGE', W / 2, 890);
+    x.fillStyle = '#d4a574'; x.font = `500 34px ${SANS}`; x.fillText(`${t.made} of ${t.n} made it to ${cfg.claim} · longest ${t.best}`, W / 2, 980);
+    slides.push(c);
   }
   // Final standings
   {
