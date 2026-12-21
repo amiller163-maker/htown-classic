@@ -77,7 +77,7 @@ function VsDivider() {
 const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
 
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
-let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, patch: () => {} };
+let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, awards: {}, patch: () => {} };
 
 // ============= MARSH OVER/UNDER =============
 // Every hole, the other players can take the over or under on the pledge making double bogey
@@ -306,6 +306,7 @@ export default function HerbtownClassic() {
   const [calcutta, setCalcutta] = useState({});
   const [quotes, setQuotes] = useState({});
   const [expenses, setExpenses] = useState({});
+  const [awards, setAwards] = useState({});
   const [view, setView] = useState('home');
 
   // Database path for this trip (Big Cedar lives at the root, newer trips under trips/<id>)
@@ -315,7 +316,7 @@ export default function HerbtownClassic() {
     if (id === tripId) return;
     localStorage.setItem('herbtown-trip', id);
     setLoading(true);
-    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({}); setGators({}); setPhotos({}); setCalcutta({}); setQuotes({}); setExpenses({});
+    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({}); setGators({}); setPhotos({}); setCalcutta({}); setQuotes({}); setExpenses({}); setAwards({});
     setRoundIdx(0);
     setView('home');
     setTripId(id);
@@ -339,6 +340,7 @@ export default function HerbtownClassic() {
       subscribe(dbPath('calcutta'), (v) => setCalcutta(v || {})),
       subscribe(dbPath('quotes'), (v) => setQuotes(v || {})),
       subscribe(dbPath('expenses'), (v) => setExpenses(v || {})),
+      subscribe(dbPath('awards'), (v) => setAwards(v || {})),
     ];
     return () => unsubs.forEach((u) => u());
   }, [tripId]);
@@ -358,7 +360,7 @@ export default function HerbtownClassic() {
 
   // Write one value deep inside a collection (e.g. scores/<round>/<hole>/<player>) so two
   // phones entering scores at once never overwrite each other's holes.
-  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin, gators: setGators, photos: setPhotos, calcutta: setCalcutta, quotes: setQuotes, expenses: setExpenses };
+  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin, gators: setGators, photos: setPhotos, calcutta: setCalcutta, quotes: setQuotes, expenses: setExpenses, awards: setAwards };
   const patch = async (key, parts, value) => {
     const setIn = (obj, [head, ...rest]) => {
       const base = Array.isArray(obj) ? Object.assign({}, obj) : { ...(obj || {}) };
@@ -395,7 +397,7 @@ export default function HerbtownClassic() {
     await write(dbPath('photos'), null);
   };
 
-  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, patch };
+  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, awards, patch };
 
   if (loading) {
     return (
@@ -426,6 +428,8 @@ export default function HerbtownClassic() {
         .fade-in { animation: fadeIn 0.4s ease; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
         .pulse-dot { animation: pulse 2s ease-in-out infinite; }
+        @keyframes celeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes celePop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
         .safe-top { padding-top: calc(env(safe-area-inset-top, 20px) + 24px); }
         .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
@@ -484,6 +488,14 @@ export default function HerbtownClassic() {
       {view === 'pastTrips' && <PastTripsView setView={setView} switchTrip={switchTrip} />}
       {view === 'futureTrips' && <FutureTripsView setView={setView} />}
       {view === 'hof' && <HallOfFameView setView={setView} trip={trip} />}
+      {view === 'bets' && <BetsView scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />}
+      {view === 'pledge' && TRIP.pledge && <PledgeView pledge={pledge} savePledge={savePledge} />}
+      {['home', 'round', 'summary', 'bets', 'pledge', 'hof'].includes(view) && (
+        <TabBar view={view} setView={setView} goScore={() => { setRoundIdx(activeRoundIdx(scores)); setView('round'); }} />
+      )}
+      <WhoAreYouModal key={trip.id} />
+      <CelebrationLayer />
+      <LiveToasts scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} ready={!loading} />
     </div>
   );
 }
@@ -564,6 +576,10 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
         <MuteButton />
       </div>
 
+      <MeBanner scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />
+
+      <GetTheAppCard />
+
       {/* TRIP COMPLETE WRAP-UP — shows when all rounds locked */}
       {tripComplete && (
         <div style={{
@@ -629,6 +645,8 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
 
       {trip.status !== 'past' && <FeedCard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} />}
 
+      {trip.status !== 'past' && <LatestAwards scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} />}
+
       {!tripComplete && trip.status !== 'past' && <QuoteBox />}
 
       {/* Current round awards (only shows if there's an active round) */}
@@ -649,16 +667,12 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
       {/* Pledge watch */}
       <GhinReminder scores={scores} setRoundIdx={setRoundIdx} setView={setView} />
 
-      {trip.pledge && <PledgeTracker player={trip.pledge} pledge={pledge} savePledge={savePledge} />}
-
-      {!tripComplete && trip.status !== 'past' && <OddsBoard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} predictions={predictions} />}
+      {trip.pledge && <PledgeMeter compact onClick={() => { setView('pledge'); window.scrollTo(0, 0); }} />}
 
       {/* Trip Standings */}
       <TripStandings scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />
 
-      {trip.status !== 'past' && <ExpensesCard />}
 
-      {calcuttaCfg() && <CalcuttaCard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />}
 
       {/* Rounds — split into upcoming and past (locked) */}
       {(() => {
@@ -1538,6 +1552,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
     } else {
       if (!confirm('Lock in this round? No more edits will be allowed (can be unlocked if needed).')) return;
       await saveLocks({ ...locks, [round.id]: true });
+      announce('done', null, 0, round);
     }
   };
 
@@ -1557,7 +1572,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
     const g = parseInt(value, 10);
     const prev = parseInt(roundScores[holeIdx]?.[player], 10);
     const par = round.pars[holeIdx] || 4;
-    if (!isNaN(g) && g < par && !(prev < par)) SFX.play('birdie');
+    if (!isNaN(g) && g < par && !(prev < par)) announce(g === 1 ? 'ace' : g <= par - 2 ? 'eagle' : 'birdie', player, holeIdx, round);
     patch('scores', [round.id, holeIdx, player], value);
   };
 
@@ -1566,7 +1581,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
     // Normalize current value to array (handles legacy string entries)
     const current = snakes[round.id]?.[holeIdx];
     let arr = Array.isArray(current) ? [...current] : (current ? [current] : []);
-    if (!arr.includes(player)) SFX.play('hiss');
+    if (!arr.includes(player)) announce('snake', player, holeIdx, round);
     arr = arr.includes(player) ? arr.filter((p) => p !== player) : [...arr, player];
     patch('snakes', [round.id, holeIdx], arr);
   };
@@ -1630,6 +1645,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
         >
           <ChevronLeft size={13} /> BACK
         </button>
+        <AwakeToggle />
         <div style={{ flex: 1 }}></div>
         <button
           onClick={() => roundIdx > 0 && setRoundIdx(roundIdx - 1)}
@@ -1730,6 +1746,20 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
           removeSideBet={removeSideBet}
         />
       ) : (
+        <div
+          onTouchStart={(e) => { if (e.target.closest('[data-noswipe]')) return; const t = e.touches[0]; e.currentTarget.dataset.sx = t.clientX; e.currentTarget.dataset.sy = t.clientY; }}
+          onTouchEnd={(e) => {
+            const el = e.currentTarget;
+            if (!el.dataset.sx) return;
+            const t = e.changedTouches[0];
+            const dx = t.clientX - Number(el.dataset.sx), dy = t.clientY - Number(el.dataset.sy);
+            delete el.dataset.sx;
+            if (Math.abs(dx) < 70 || Math.abs(dy) > 45) return;
+            const lastIdx = round.has19thHole ? round.holes : round.holes - 1;
+            if (dx < 0 && currentHole < lastIdx) setCurrentHole(currentHole + 1);
+            if (dx > 0 && currentHole > 0) setCurrentHole(currentHole - 1);
+          }}
+        >
         <HoleCard
           round={round}
           holeIdx={currentHole}
@@ -1746,6 +1776,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
           removeSideBet={removeSideBet}
           teams={teams}
         />
+        </div>
       )}
 
       {showSideBetModal && (
@@ -2387,6 +2418,16 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
   const holeScores = roundScores[holeIdx] || {};
   const par = round.pars[holeIdx] || 4;
   const hcpIdx = round.handicapIndex[holeIdx] || holeIdx + 1;
+  const [picking, setPicking] = useState(null);
+  const pickScore = (player, value) => {
+    setHoleScore(holeIdx, player, value);
+    if (value === '') { setPicking(null); return; }
+    // jump to the next player still without a score on this hole
+    const order = teamOrder(round);
+    const i = order.indexOf(player);
+    const next = [...order.slice(i + 1), ...order.slice(0, i)].find((q) => holeScores[q] == null || holeScores[q] === '');
+    setPicking(next || null);
+  };
   const rawSnakes = roundSnakes[holeIdx];
   const snakeHolders = Array.isArray(rawSnakes) ? rawSnakes : (rawSnakes ? [rawSnakes] : []);
   const ctpWinner = roundCtp[holeIdx];
@@ -2565,12 +2606,9 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                   }}
                   style={{ width: '30px', height: '36px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: '#d4a574', borderRadius: '14px', fontSize: '17px' }}
                 >−</button>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={gross}
-                  onChange={(e) => setHoleScore(holeIdx, p, e.target.value)}
-                  placeholder="—"
+                <button
+                  data-noswipe
+                  onClick={() => setPicking(p)}
                   style={{
                     width: '44px',
                     height: '36px',
@@ -2583,7 +2621,7 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
                     fontFamily: 'inherit',
                     fontWeight: 600,
                   }}
-                />
+                >{gross || '—'}</button>
                 <button
                   onClick={() => {
                     const cur = parseInt(gross, 10) || 0;
@@ -2699,6 +2737,8 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
 
       {ouConfig() && Object.keys(EXTRAS.ou?.[round.id]?.[holeIdx] || {}).length > 0 && <MarshOUCard round={round} holeIdx={holeIdx} roundScores={roundScores} />}
 
+      {picking && <ScorePicker player={picking} par={par} current={holeScores[picking]} onPick={(v) => pickScore(picking, v)} onClose={() => setPicking(null)} />}
+
       {TRIP.status !== 'past' && holeIdx < round.holes && <EvidencePhotos round={round} holeIdx={holeIdx} />}
 
       {TRIP.pledgeCriteria && <PledgeHoleCard round={round} holeIdx={holeIdx} />}
@@ -2757,7 +2797,7 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
       return;
     }
     if (!confirm(lbName(cfg.player) + ' picked up on hole ' + (holeIdx + 1) + '? Pick-up bets pay 2:1.')) return;
-    SFX.play('trombone');
+    announce('pickup', cfg.player, holeIdx, round);
     EXTRAS.patch('ou', [round.id, holeIdx, '_pickup'], true);
     // A pickup goes on the card as the max (triple bogey) if no score is in yet
     const cur = roundScores?.[holeIdx]?.[cfg.player];
@@ -2858,12 +2898,13 @@ function SwingTimer({ round, currentHole }) {
   const elapsed = startedAt ? (now - startedAt) / 1000 : 0;
   const over = elapsed > cfg.limit;
   const locked = !!EXTRAS.locks?.[round.id];
-  useEffect(() => { if (over) SFX.play('buzzer'); }, [over]);
+  useEffect(() => { if (over) { SFX.play('buzzer'); celebrate({ emoji: '⏱', title: 'DELAY OF GAME', sub: `${lbName(cfg.player)} is over ${cfg.limit}s`, flash: '#c44b4b', color: '#e07070', ms: 1600 }); } }, [over]);
 
   const stop = () => {
     const secs = Math.round(((Date.now() - startedAt) / 1000) * 10) / 10;
     setStartedAt(null);
     if (secs >= 1) EXTRAS.patch('swings', [round.id, Date.now()], { hole: currentHole + 1, secs });
+    if (secs > cfg.limit) pushNotify(`${round.id}-swing-${Date.now()}`, `⏱ ${lbName(cfg.player)}: ${secs}s over the ball`, `Hole ${currentHole + 1} at ${shortCourse(round)} · delay of game`);
   };
   const undo = () => {
     const last = roundTimes[roundTimes.length - 1];
@@ -3274,7 +3315,7 @@ function GatorCard({ round, scores }) {
     if (locked) return;
     if (g.line == null) EXTRAS.patch('gators', [round.id, 'line'], line);
     EXTRAS.patch('gators', [round.id, 'n'], Math.max(0, n + d) || null);
-    if (d > 0) SFX.play('gator');
+    if (d > 0) announce('gator', null, 0, round, { n: n + 1 });
   };
   const setLine = (v) => picksOpen && EXTRAS.patch('gators', [round.id, 'line'], Math.max(0.5, v));
   const pick = (p, side) => {
@@ -3763,7 +3804,7 @@ function CalcuttaCard({ scores, snakes, ctp, sideBets, locks, predictions }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '10px', opacity: 0.6 }}>BIDDING AS</span>
               {PLAYERS.map((p) => (
-                <button key={p} onClick={() => { localStorage.setItem('herbtown-me', p); setMe(p); }} style={{ ...pillBtn(me === p, '#e0c060'), padding: '5px 8px' }}>{lbName(p)}</button>
+                <button key={p} onClick={() => { setMeGlobal(p); setMe(p); }} style={{ ...pillBtn(me === p, '#e0c060'), padding: '5px 8px' }}>{lbName(p)}</button>
               ))}
             </div>
           )}
@@ -3888,7 +3929,7 @@ function ExpensesCard() {
   const [open, setOpen] = useState(false);
   const [desc, setDesc] = useState('');
   const [amount, setAmount] = useState('');
-  const [paidBy, setPaidBy] = useState(manager);
+  const [paidBy, setPaidBy] = useState(PLAYERS.includes(getMe()) ? getMe() : manager);
   const [split, setSplit] = useState(PLAYERS);
   const list = expenseList();
   const sum = expenseSummary();
@@ -3989,6 +4030,7 @@ function computeHallOfFame(trips, data) {
     if (!cur || (lower ? cand.v < cur.v : cand.v > cur.v)) rec[key] = { ...cand, ps: cand.p ? [cand.p] : [] };
     else if (cand.v === cur.v && cand.p && !cur.ps.includes(cand.p)) { cur.ps.push(cand.p); cur.where = 'Tied · ' + cur.ps.length + ' players'; }
   };
+  const chrono = [];
   const lifeOf = (p) => (life[p] = life[p] || { money: 0, trips: 0, rounds: 0, snakes: 0, birdies: 0, eagles: 0, holes: 0, ctp: 0, titles: 0 });
 
   // Archived trips (2024 – 2025): final standings and round scores from the Past Trips history.
@@ -4003,6 +4045,11 @@ function computeHallOfFame(trips, data) {
     const winners = (t.standings || []).filter((st) => st.place === 1).map((st) => st.player);
     champs.push({ trip: { id: t.id, name: t.name, dates: t.dateLabel }, winners: winners.length ? winners : [t.champion], amount: hasMoney ? t.championAmount : null, note: t.championNote, complete: true });
     if (hasMoney) (t.standings || []).forEach((st) => better('bigTrip', { p: st.player, v: st.total, where: `${t.name} · ${t.dateLabel}` }, false));
+    (t.rounds || []).forEach((r) => {
+      const nets = {};
+      (r.scores || []).forEach((sc) => { if (sc.gross != null && sc.net > 50) nets[sc.player] = sc.net; });
+      if (Object.keys(nets).length > 1) chrono.push({ trip: t.id, nets });
+    });
     (t.rounds || []).forEach((r) => (r.scores || []).forEach((sc) => {
       if (sc.gross == null) return;
       lifeOf(sc.player).rounds += 1;
@@ -4049,6 +4096,8 @@ function computeHallOfFame(trips, data) {
           better('worstHole', { p, v: diff, where: `#${h + 1} · ${where}`, g }, false);
         }
         if (full && round.type === 'standard' && round.holes === 18) {
+          if (!chrono.length || chrono[chrono.length - 1].round !== round.id + t.id) chrono.push({ trip: t.id, round: round.id + t.id, nets: {} });
+          chrono[chrono.length - 1].nets[p] = res.netStrokes[p];
           better('bestGross', { p, v: res.grossStrokes[p], where }, true);
           better('bestNet', { p, v: res.netStrokes[p], where }, true);
         }
@@ -4065,7 +4114,7 @@ function computeHallOfFame(trips, data) {
   });
   champs.filter((c) => c.complete).forEach((c) => c.winners.forEach((w) => { lifeOf(w).titles += 1; }));
   champs.reverse(); // newest first
-  return { life, champs, rec, nm };
+  return { life, champs, rec, nm, power: powerRankings(chrono) };
 }
 
 function HallOfFameView({ setView, trip }) {
@@ -4124,6 +4173,19 @@ function HallOfFameView({ setView, trip }) {
             ))}
           </div>
           <div style={cardStyle()}>
+            <div style={{ ...cardTitle(), marginBottom: '8px' }}>⚡ POWER RANKINGS</div>
+            {hof.power.map((row, i) => (
+              <div key={row.p} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 0', borderTop: i ? '1px solid rgba(212, 165, 116, 0.12)' : 'none' }}>
+                <span style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '20px', width: '22px', color: i === 0 ? '#e0c060' : '#f4ead5' }}>{i + 1}</span>
+                <PlayerAvatar player={row.p} size={28} />
+                <span style={{ flex: 1, fontSize: '13px' }}>{hof.nm(row.p)}</span>
+                {row.ch != null && row.ch !== 0 && <span style={{ fontSize: '10px', color: row.ch > 0 ? '#8fc06e' : '#e07070' }}>{row.ch > 0 ? '▲' : '▼'} {Math.abs(row.ch)}</span>}
+                <span style={{ fontSize: '15px', fontWeight: 700, color: '#d4a574', width: '48px', textAlign: 'right' }}>{row.r}</span>
+              </div>
+            ))}
+            <div style={{ fontSize: '9px', opacity: 0.5, marginTop: '6px' }}>Elo rating from every round since 2024: beat someone's net score and you take points off them. Arrows show the move this trip.</div>
+          </div>
+          <div style={cardStyle()}>
             <div style={{ ...cardTitle(), marginBottom: '8px' }}>💵 LIFETIME</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1.3fr repeat(6, 1fr)', gap: '4px', fontSize: '9px', opacity: 0.55, marginBottom: '4px' }}>
               <div>PLAYER</div><div style={{ textAlign: 'center' }}>🏆</div><div style={{ textAlign: 'center' }}>TRIPS</div><div style={{ textAlign: 'center' }}>RDS</div><div style={{ textAlign: 'center' }}>🐦</div><div style={{ textAlign: 'center' }}>🐍</div><div style={{ textAlign: 'right' }}>$</div>
@@ -4155,6 +4217,738 @@ function HallOfFameView({ setView, trip }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// =====================================================================
+// ============= EPIC 2: tabs, me, one-tap scores, install, celebrations,
+// ============= push, pledge meter, nightly awards, power rankings, video
+// =====================================================================
+
+// ---------- who are you (per phone) ----------
+const meListeners = new Set();
+const setMeGlobal = (p) => {
+  localStorage.setItem('herbtown-me', p || 'watch');
+  meListeners.forEach((f) => f(p || 'watch'));
+};
+function useMe() {
+  const [me, set] = useState(getMe());
+  useEffect(() => { meListeners.add(set); return () => { meListeners.delete(set); }; }, []);
+  return me && PLAYERS.includes(me) ? me : null;
+}
+
+function WhoAreYouModal() {
+  const [shown, setShown] = useState(() => !localStorage.getItem('herbtown-me') && TRIP.status !== 'past');
+  if (!shown) return null;
+  const pick = (p) => { setMeGlobal(p); setShown(false); };
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1200, background: 'rgba(5,15,8,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
+      <div style={{ width: '100%', maxWidth: '360px', textAlign: 'center' }}>
+        <div style={{ fontSize: '40px' }}>⛳</div>
+        <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '28px', margin: '6px 0 4px' }}>Who are you?</div>
+        <div style={{ fontSize: '12px', opacity: 0.65, marginBottom: '20px' }}>This phone will remember. You can switch anytime from the home screen.</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          {PLAYERS.map((p) => (
+            <button key={p} onClick={() => pick(p)} style={{ padding: '14px 8px', background: 'rgba(244, 234, 213, 0.06)', border: '1px solid rgba(212, 165, 116, 0.45)', borderRadius: '16px', color: '#f4ead5', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+              <PlayerAvatar player={p} size={56} />
+              <span style={{ fontSize: '14px', fontWeight: 600 }}>{lbName(p)}</span>
+            </button>
+          ))}
+        </div>
+        <button onClick={() => pick(null)} style={{ marginTop: '16px', background: 'transparent', border: 'none', color: '#d4a574', fontSize: '11px', letterSpacing: '0.8px' }}>JUST WATCHING</button>
+      </div>
+    </div>
+  );
+}
+
+function MeBanner({ scores, snakes, ctp, sideBets, locks, predictions }) {
+  const me = useMe();
+  const [picking, setPicking] = useState(false);
+  if (TRIP.status === 'past') return null;
+  const { totals } = computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions);
+  const order = [...PLAYERS].sort((a, b) => totals[b].total - totals[a].total);
+  const place = me ? order.indexOf(me) + 1 : null;
+  const ord = (n) => n + (['th', 'st', 'nd', 'rd'][n % 10 > 3 || [11, 12, 13].includes(n % 100) ? 0 : n % 10] || 'th');
+  return (
+    <div style={{ ...cardStyle(), padding: '10px 12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+      {me ? <PlayerAvatar player={me} size={34} /> : <span style={{ fontSize: '22px' }}>👀</span>}
+      <div style={{ flex: 1 }}>
+        {picking ? (
+          <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+            {PLAYERS.map((p) => <button key={p} onClick={() => { setMeGlobal(p); setPicking(false); }} style={{ ...pillBtn(me === p), padding: '5px 8px' }}>{lbName(p)}</button>)}
+            <button onClick={() => { setMeGlobal(null); setPicking(false); }} style={{ ...pillBtn(!me), padding: '5px 8px' }}>Watching</button>
+          </div>
+        ) : me ? (
+          <>
+            <div style={{ fontSize: '14px', fontWeight: 600 }}>Hey {lbName(me)}</div>
+            <div style={{ fontSize: '11px', opacity: 0.75 }}>
+              You're <span style={{ color: totals[me].total >= 0 ? '#8fc06e' : '#e07070', fontWeight: 700 }}>{fmtMoney(totals[me].total)}</span> · {ord(place)} of {PLAYERS.length}
+            </div>
+          </>
+        ) : (
+          <div style={{ fontSize: '12px', opacity: 0.75 }}>Watching from the clubhouse</div>
+        )}
+      </div>
+      {!picking && <button onClick={() => setPicking(true)} style={{ background: 'transparent', border: 'none', color: '#d4a574', fontSize: '10px', letterSpacing: '0.6px' }}>SWITCH</button>}
+    </div>
+  );
+}
+
+// ---------- bottom tab bar ----------
+function activeRoundIdx(scores) {
+  const started = ROUNDS.findIndex((r) => Object.keys(scores[r.id] || {}).length > 0 && !roundFinished(r, scores));
+  if (started >= 0) return started;
+  const next = ROUNDS.findIndex((r) => !roundFinished(r, scores));
+  return next >= 0 ? next : Math.max(0, ROUNDS.length - 1);
+}
+function TabBar({ view, setView, goScore }) {
+  const live = TRIP.status !== 'past';
+  const tabs = [
+    { id: 'home', icon: '🏠', label: 'Home' },
+    { id: 'round', icon: '⛳', label: 'Score', onClick: goScore },
+    ...(live ? [{ id: 'bets', icon: '💸', label: 'Bets' }] : []),
+    { id: 'summary', icon: '🧾', label: 'Ledger' },
+    ...(live && TRIP.pledge ? [{ id: 'pledge', icon: '🎓', label: lbName(TRIP.pledge) }] : []),
+  ];
+  return (
+    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 900, background: 'rgba(8, 22, 12, 0.94)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', borderTop: '1px solid rgba(212, 165, 116, 0.25)', paddingBottom: 'max(env(safe-area-inset-bottom), 6px)' }}>
+      <div style={{ maxWidth: '500px', margin: '0 auto', display: 'flex' }}>
+        {tabs.map((t) => {
+          const on = view === t.id;
+          return (
+            <button key={t.id} onClick={() => { (t.onClick || (() => setView(t.id)))(); window.scrollTo(0, 0); }}
+              style={{ flex: 1, background: 'transparent', border: 'none', padding: '8px 0 4px', color: on ? '#d4a574' : 'rgba(244, 234, 213, 0.55)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+              <span style={{ fontSize: '19px', filter: on ? 'none' : 'grayscale(0.6)', transform: on ? 'scale(1.1)' : 'none', transition: 'transform 0.15s' }}>{t.icon}</span>
+              <span style={{ fontSize: '9px', letterSpacing: '0.4px', fontWeight: on ? 700 : 500 }}>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const pageWrap = { paddingLeft: '16px', paddingRight: '16px', paddingBottom: '110px', maxWidth: '500px', margin: '0 auto' };
+const PageTitle = ({ kicker, title, sub }) => (
+  <div style={{ textAlign: 'center', margin: '4px 0 18px' }}>
+    <div style={{ fontSize: '10px', letterSpacing: '1.4px', color: '#d4a574' }}>{kicker}</div>
+    <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '30px' }}>{title}</div>
+    {sub && <div style={{ fontSize: '11px', opacity: 0.6 }}>{sub}</div>}
+  </div>
+);
+
+// Limp Dick O/U book: what each bettor has won or lost against him
+function ouBook(scores) {
+  const net = zeroMap();
+  ROUNDS.forEach((round) => computeOUDebts(round, scores).forEach(({ from, to, amount }) => { net[from] -= amount; net[to] += amount; }));
+  return net;
+}
+
+function BetsView({ scores, snakes, ctp, sideBets, locks, predictions }) {
+  const book = ouCfgSafe() ? ouBook(scores) : null;
+  return (
+    <div className="fade-in safe-top" style={pageWrap}>
+      <PageTitle kicker="THE BOOK" title="💸 Bets" sub="Odds, the Calcutta and the side action" />
+      <OddsBoard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} predictions={predictions} />
+      {calcuttaCfg() && <CalcuttaCard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />}
+      {book && (
+        <div style={cardStyle()}>
+          <div style={{ ...cardTitle(), marginBottom: '8px' }}>🎯 {lbName(ouConfig().player).toUpperCase()} DOUBLE-BOGEY BOOK</div>
+          {PLAYERS.map((p) => (
+            <div key={p} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '4px 0' }}>
+              <span>{lbName(p)}{p === ouConfig().player ? ' (the house)' : ''}</span>
+              <span style={{ fontWeight: 700, color: book[p] >= 0 ? '#8fc06e' : '#e07070' }}>{fmtMoney(book[p])}</span>
+            </div>
+          ))}
+          <div style={{ fontSize: '9px', opacity: 0.5, marginTop: '6px' }}>Make picks on any hole: Add Side Bet → {lbName(ouConfig().player)} O/U.</div>
+        </div>
+      )}
+    </div>
+  );
+}
+const ouCfgSafe = () => { try { return ouConfig(); } catch (e) { return null; } };
+
+function PledgeView({ pledge, savePledge }) {
+  const p = TRIP.pledge;
+  const quotes = quotesFor(p);
+  return (
+    <div className="fade-in safe-top" style={pageWrap}>
+      <PageTitle kicker="THE PLEDGE PROCESS" title={`🎓 ${lbName(p)}`} sub="Road to Herbtown" />
+      <PledgeMeter />
+      <PledgeTracker player={p} pledge={pledge} savePledge={savePledge} />
+      <div style={cardStyle('rgba(192, 144, 208, 0.45)')}>
+        <div style={{ ...cardTitle('#c090d0'), marginBottom: '8px' }}>💬 THE COLLECTED WORKS · {quotes.length}</div>
+        {quotes.map((q, i) => (
+          <div key={i} style={{ fontSize: '12px', fontStyle: 'italic', padding: '5px 0', borderTop: i ? '1px solid rgba(192, 144, 208, 0.15)' : 'none' }}>"{q}"</div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------- pledge meter ----------
+function pledgeMeterValue() {
+  const st = pledgeStatus();
+  if (st.status === 'passed') return { v: 100, label: 'WELCOME TO HERBTOWN', color: '#8fc06e' };
+  if (st.status === 'failed') return { v: 0, label: 'BLACKBALLED', color: '#c44b4b' };
+  const t = pledgeTally();
+  const grade = t.pass + t.fail ? t.pass / (t.pass + t.fail) : null;
+  const surv = pledgeSurvival();
+  const v = st.decided > 0 ? Math.round(grade == null ? surv : surv * 0.75 + grade * 100 * 0.25) : grade == null ? 50 : Math.round(grade * 100);
+  const label = v < 20 ? 'PACK YOUR BAGS' : v < 40 ? 'ON THIN ICE' : v < 60 ? 'ON THE BUBBLE' : v < 80 ? 'HOLDING ON' : 'BASICALLY IN';
+  const color = v < 40 ? '#e07070' : v < 60 ? '#d4a574' : '#8fc06e';
+  return { v, label, color };
+}
+function PledgeMeter({ compact = false, onClick }) {
+  if (!TRIP.pledge) return null;
+  const { v, label, color } = pledgeMeterValue();
+  const W = compact ? 120 : 220, R = W / 2 - 12, cx = W / 2, cy = W / 2;
+  const ang = Math.PI * (1 - v / 100);
+  const nx = cx + Math.cos(ang) * (R - 6), ny = cy - Math.sin(ang) * (R - 6);
+  const arc = (a0, a1, col) => {
+    const p0 = [cx + Math.cos(a0) * R, cy - Math.sin(a0) * R], p1 = [cx + Math.cos(a1) * R, cy - Math.sin(a1) * R];
+    return <path d={`M ${p0[0]} ${p0[1]} A ${R} ${R} 0 0 1 ${p1[0]} ${p1[1]}`} stroke={col} strokeWidth={compact ? 9 : 14} fill="none" strokeLinecap="round" />;
+  };
+  const gauge = (
+    <svg width={W} height={W / 2 + 8} viewBox={`0 0 ${W} ${W / 2 + 8}`}>
+      {arc(Math.PI, Math.PI * 0.62, '#c44b4b')}
+      {arc(Math.PI * 0.6, Math.PI * 0.4, '#d4a574')}
+      {arc(Math.PI * 0.38, 0, '#6b9e4e')}
+      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#f4ead5" strokeWidth={compact ? 3 : 4} strokeLinecap="round" style={{ transition: 'all 0.6s' }} />
+      <circle cx={cx} cy={cy} r={compact ? 5 : 8} fill="#f4ead5" />
+    </svg>
+  );
+  if (compact) {
+    return (
+      <button onClick={onClick} style={{ ...cardStyle('rgba(192, 144, 208, 0.45)'), width: '100%', display: 'flex', alignItems: 'center', gap: '12px', color: '#f4ead5', textAlign: 'left' }}>
+        {gauge}
+        <div style={{ flex: 1 }}>
+          <div style={cardTitle('#c090d0')}>🎓 {lbName(TRIP.pledge).toUpperCase()} METER</div>
+          <div style={{ fontSize: '18px', fontWeight: 800, color, marginTop: '4px' }}>{label}</div>
+          <div style={{ fontSize: '10px', opacity: 0.6 }}>{v}% · tap for the full report</div>
+        </div>
+      </button>
+    );
+  }
+  return (
+    <div style={{ ...cardStyle('rgba(192, 144, 208, 0.45)'), textAlign: 'center' }}>
+      {gauge}
+      <div style={{ fontSize: '22px', fontWeight: 800, color, marginTop: '4px', letterSpacing: '0.6px' }}>{label}</div>
+      <div style={{ fontSize: '11px', opacity: 0.6 }}>{v}% · moves with every graded hole and every vote</div>
+    </div>
+  );
+}
+
+// ---------- one-tap score picker ----------
+const SCORE_NAMES = { '-3': 'Albatross', '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double', 3: 'Triple' };
+function ScorePicker({ player, par, current, onPick, onClose }) {
+  const nums = Array.from({ length: 10 }, (_, i) => i + 1);
+  return (
+    <div data-noswipe onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end' }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '500px', margin: '0 auto', background: '#10291a', borderTop: '1px solid rgba(212, 165, 116, 0.4)', borderRadius: '20px 20px 0 0', padding: '16px 14px', paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }} className="fade-in">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+          <PlayerAvatar player={player} size={34} />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: '16px', fontWeight: 700 }}>{lbName(player)}</div>
+            <div style={{ fontSize: '10px', opacity: 0.6 }}>Par {par} · tap a score</div>
+          </div>
+          <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#d4a574', fontSize: '20px' }}>×</button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px' }}>
+          {nums.map((n) => {
+            const d = n - par;
+            const isPar = d === 0;
+            const good = d < 0;
+            return (
+              <button key={n} onClick={() => onPick(String(n))}
+                style={{
+                  padding: '12px 0 8px', borderRadius: '14px',
+                  background: String(n) === String(current) ? '#d4a574' : isPar ? 'rgba(212, 165, 116, 0.18)' : good ? 'rgba(107, 158, 78, 0.18)' : 'rgba(244, 234, 213, 0.05)',
+                  border: `1px solid ${isPar ? '#d4a574' : good ? '#6b9e4e' : 'rgba(212, 165, 116, 0.25)'}`,
+                  color: String(n) === String(current) ? '#0a1f0f' : '#f4ead5',
+                }}>
+                <div style={{ fontSize: '22px', fontWeight: 700, lineHeight: 1 }}>{n}</div>
+                <div style={{ fontSize: '8px', opacity: 0.7, marginTop: '3px', letterSpacing: '0.3px' }}>{SCORE_NAMES[d] || (d > 0 ? `+${d}` : '')}</div>
+              </button>
+            );
+          })}
+        </div>
+        {current != null && current !== '' && (
+          <button onClick={() => onPick('')} style={{ marginTop: '10px', width: '100%', padding: '10px', background: 'transparent', border: '1px solid rgba(196, 75, 75, 0.45)', color: '#c44b4b', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.8px' }}>CLEAR SCORE</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- keep the screen awake during a round ----------
+function useWakeLock(on) {
+  useEffect(() => {
+    if (!on || !('wakeLock' in navigator)) return;
+    let lock = null, dead = false;
+    const get = () => navigator.wakeLock.request('screen').then((l) => { if (dead) l.release(); else lock = l; }).catch(() => {});
+    get();
+    const vis = () => { if (document.visibilityState === 'visible') get(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { dead = true; document.removeEventListener('visibilitychange', vis); lock?.release().catch(() => {}); };
+  }, [on]);
+}
+function AwakeToggle() {
+  const [on, setOn] = useState(localStorage.getItem('herbtown-awake') !== '0');
+  useWakeLock(on);
+  if (!('wakeLock' in navigator)) return null;
+  return (
+    <button onClick={() => { localStorage.setItem('herbtown-awake', on ? '0' : '1'); setOn(!on); }}
+      style={{ padding: '6px 9px', background: on ? 'rgba(212, 165, 116, 0.18)' : 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: '#d4a574', borderRadius: '14px', fontSize: '9px', letterSpacing: '0.6px' }}>
+      {on ? '☀️ SCREEN ON' : '🌙 SCREEN CAN SLEEP'}
+    </button>
+  );
+}
+
+// ---------- push notifications ----------
+const VAPID_PUBLIC = 'BP0nZjvenHIrggfpH1VecrM1ICNBf0_DLOWsfgIUks-ckV9dzW7W5Zdhoo7cn3xe21apeSKuwHWfsCBAhnyVAMI';
+const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushId = () => {
+  let id = localStorage.getItem('herbtown-push-id');
+  if (!id) { id = Math.random().toString(36).slice(2, 12); localStorage.setItem('herbtown-push-id', id); }
+  return id;
+};
+const b64ToBytes = (b64) => {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+};
+async function enablePush() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Notifications were not allowed.');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) }));
+  await write(`${TRIP.dbPrefix}/push/${pushId()}`, { sub: sub.toJSON(), player: getMe() || 'watch', ts: Date.now() });
+  localStorage.setItem('herbtown-push', '1');
+}
+const pushSent = new Set();
+function pushNotify(key, title, body) {
+  if (!TRIP.dbPrefix || !TRIP.dbPrefix.startsWith('trips/') || pushSent.has(key)) return;
+  pushSent.add(key);
+  fetch('/api/notify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ trip: TRIP.dbPrefix, title, body, tag: key, exclude: localStorage.getItem('herbtown-push') ? pushId() : '' }),
+  }).catch(() => {});
+}
+
+function GetTheAppCard() {
+  const [dismissed, setDismissed] = useState(localStorage.getItem('herbtown-app-card') === 'hide');
+  const [pushOn, setPushOn] = useState(localStorage.getItem('herbtown-push') === '1' && typeof Notification !== 'undefined' && Notification.permission === 'granted');
+  const [err, setErr] = useState('');
+  if (TRIP.status === 'past' || dismissed) return null;
+  const standalone = isStandalone();
+  if (standalone && (pushOn || !pushSupported())) return null;
+  const hide = () => { localStorage.setItem('herbtown-app-card', 'hide'); setDismissed(true); };
+  return (
+    <div style={{ ...cardStyle('rgba(212, 165, 116, 0.5)'), position: 'relative' }}>
+      <button onClick={hide} style={{ position: 'absolute', top: '8px', right: '10px', background: 'transparent', border: 'none', color: '#d4a574', fontSize: '15px' }}>×</button>
+      <div style={{ ...cardTitle(), marginBottom: '8px' }}>📲 {standalone ? 'TURN ON NOTIFICATIONS' : 'GET THE APP'}</div>
+      {!standalone ? (
+        <div style={{ fontSize: '12px', lineHeight: 1.55 }}>
+          {isIOS() ? <>Tap <b>Share</b> <span style={{ opacity: 0.7 }}>(the square with the arrow)</span> → <b>Add to Home Screen</b>. You get the Herbtown icon, full screen, and birdie alerts.</>
+            : <>Open your browser menu → <b>Install app</b> / <b>Add to Home screen</b> for the full-screen app and alerts.</>}
+        </div>
+      ) : (
+        <>
+          <div style={{ fontSize: '12px', lineHeight: 1.5, marginBottom: '8px' }}>Get a buzz for birdies, snakes, pickups, delay-of-game and gators, even when the app is closed.</div>
+          <button onClick={async () => { setErr(''); try { await enablePush(); setPushOn(true); } catch (e) { setErr(e.message || 'Could not turn on notifications.'); } }}
+            style={{ ...pillBtn(true), width: '100%', padding: '11px' }}>🔔 TURN ON NOTIFICATIONS</button>
+          {err && <div style={{ fontSize: '10px', color: '#e07070', marginTop: '6px' }}>{err}</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- celebrations ----------
+let lastLocalCelebration = 0;
+const celebrate = (c) => { lastLocalCelebration = Date.now(); window.dispatchEvent(new CustomEvent('herbtown-celebrate', { detail: c })); };
+// One place for "something happened on this phone": sound + animation + push to everyone else
+function announce(kind, player, holeIdx, round, extra = {}) {
+  const name = lbName(player);
+  const hole = holeIdx + 1;
+  const where = shortCourse(round);
+  const K = {
+    ace: { sfx: 'birdie', emoji: '🚨', title: 'HOLE IN ONE', sub: `${name} on #${hole}`, confetti: true, color: '#e0c060', push: [`🚨 ACE! ${name}`, `Hole ${hole} at ${where}`] },
+    eagle: { sfx: 'birdie', emoji: '🦅', title: 'EAGLE!', sub: `${name} on #${hole}`, confetti: true, color: '#e0c060', push: [`🦅 ${name} eagled #${hole}`, where] },
+    birdie: { sfx: 'birdie', emoji: '🐦', title: 'BIRDIE!', sub: `${name} on #${hole}`, confetti: true, color: '#8fc06e', push: [`🐦 ${name} birdied #${hole}`, where] },
+    snake: { sfx: 'hiss', emoji: '🐍', title: 'SNAKE', sub: `${name} 3-putted #${hole}`, flash: '#c44b4b', color: '#e07070', push: [`🐍 ${name} 3-putted #${hole}`, where] },
+    pickup: { sfx: 'trombone', emoji: '🫳', title: 'HE PICKED IT UP', sub: `${name} on #${hole}`, spotlight: true, color: '#c090d0', push: [`🫳 ${name} picked up on #${hole}`, 'Pick-up bets pay 2:1'] },
+    delay: { sfx: 'buzzer', emoji: '⏱', title: 'DELAY OF GAME', sub: `${name} · ${extra.secs || ''}s`, flash: '#c44b4b', color: '#e07070', push: [`⏱ ${name}: ${extra.secs}s over the ball`, `Hole ${hole} at ${where}`] },
+    gator: { sfx: 'gator', emoji: '🐊', title: 'GATOR!', sub: `#${extra.n} spotted at ${where}`, color: '#8fc06e', push: [`🐊 Gator #${extra.n} at ${where}`, 'Gator Watch'] },
+    done: { sfx: 'cash', emoji: '🏁', title: 'ROUND IN THE BOOKS', sub: where, confetti: true, color: '#d4a574', push: [`🏁 ${round.name} is final`, 'Recap is ready in the app'] },
+  }[kind];
+  if (!K) return;
+  SFX.play(K.sfx);
+  celebrate(K);
+  if (K.push) pushNotify(`${round.id}-${holeIdx}-${player || ''}-${kind}-${extra.n || ''}`, K.push[0], K.push[1]);
+}
+
+function Confetti() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const c = ref.current;
+    const x = c.getContext('2d');
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    const colors = ['#d4a574', '#8fc06e', '#c090d0', '#e0c060', '#f4ead5', '#e07070'];
+    const parts = Array.from({ length: 140 }, () => ({
+      x: c.width / 2 + (Math.random() - 0.5) * 80, y: c.height * 0.42,
+      vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 15 - 4,
+      r: Math.random() * 6 + 3, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4,
+      col: colors[Math.floor(Math.random() * colors.length)],
+    }));
+    let raf, t0 = performance.now();
+    const step = (t) => {
+      x.clearRect(0, 0, c.width, c.height);
+      parts.forEach((p) => {
+        p.vy += 0.42; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+        x.save(); x.translate(p.x, p.y); x.rotate(p.rot); x.fillStyle = p.col; x.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); x.restore();
+      });
+      if (t - t0 < 2400) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />;
+}
+
+function CelebrationLayer() {
+  const [c, setC] = useState(null);
+  useEffect(() => {
+    let t;
+    const on = (e) => { setC({ ...e.detail, id: Date.now() }); clearTimeout(t); t = setTimeout(() => setC(null), e.detail.ms || 2300); };
+    window.addEventListener('herbtown-celebrate', on);
+    return () => { window.removeEventListener('herbtown-celebrate', on); clearTimeout(t); };
+  }, []);
+  if (!c) return null;
+  return (
+    <div key={c.id} onClick={() => setC(null)} style={{ position: 'fixed', inset: 0, zIndex: 1300, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'auto',
+      background: c.spotlight ? 'radial-gradient(circle at 50% 45%, rgba(255,240,200,0.25) 0, rgba(0,0,0,0.85) 45%)' : c.flash ? `radial-gradient(circle at 50% 45%, ${c.flash}99 0, rgba(0,0,0,0.88) 65%)` : 'rgba(0,0,0,0.55)', animation: 'celeIn 0.25s ease' }}>
+      {c.confetti && <Confetti />}
+      <div style={{ textAlign: 'center', animation: 'celePop 0.45s cubic-bezier(.2,1.6,.4,1)', position: 'relative' }}>
+        <div style={{ fontSize: '84px', lineHeight: 1 }}>{c.emoji}</div>
+        <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '44px', fontWeight: 700, color: c.color, textShadow: '0 4px 20px rgba(0,0,0,0.6)', marginTop: '6px' }}>{c.title}</div>
+        <div style={{ fontSize: '15px', marginTop: '4px', textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>{c.sub}</div>
+      </div>
+    </div>
+  );
+}
+
+// Toasts for things that happen on everyone else's phones (from the live database)
+function LiveToasts({ scores, snakes, ctp, sideBets, ready }) {
+  const seen = useRef(null);
+  const [toast, setToast] = useState(null);
+  const ev = ready && TRIP.status !== 'past' ? buildFeed(scores, snakes, ctp, sideBets) : [];
+  useEffect(() => {
+    if (!ready) return;
+    const texts = ev.map((e) => e.text);
+    if (!seen.current) { seen.current = new Set(texts); return; }
+    const fresh = ev.filter((e) => !seen.current.has(e.text));
+    texts.forEach((t) => seen.current.add(t));
+    if (fresh.length && Date.now() - lastLocalCelebration > 3000) {
+      setToast({ ...fresh[0], id: Date.now() });
+      if (['🐦', '🦅', '🚨'].includes(fresh[0].icon)) SFX.play('birdie');
+    }
+  });
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4200); return () => clearTimeout(t); }, [toast?.id]);
+  if (!toast) return null;
+  return (
+    <div onClick={() => setToast(null)} className="fade-in" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top) + 10px)', left: '12px', right: '12px', zIndex: 1250, maxWidth: '476px', margin: '0 auto', background: 'rgba(16, 41, 26, 0.97)', border: '1px solid #d4a574', borderRadius: '16px', padding: '12px 14px', display: 'flex', gap: '10px', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
+      <span style={{ fontSize: '24px' }}>{toast.icon}</span>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: '13px', fontWeight: 600 }}>{toast.text}</div>
+        <div style={{ fontSize: '10px', opacity: 0.55 }}>{toast.where} · just now</div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- nightly awards ----------
+const dayOf = (r) => (r.day || '').split(' ')[0];
+const tripDays = () => [...new Set(ROUNDS.map(dayOf))];
+const VOTED_AWARDS = [{ id: 'shot', icon: '🎯', label: 'Shot of the Day' }, { id: 'excuse', icon: '🙄', label: 'Worst Excuse' }];
+function nightAwards(day, scores, snakes, ctp, sideBets) {
+  const rounds = ROUNDS.filter((r) => dayOf(r) === day);
+  const money = zeroMap(), snakesN = zeroMap();
+  let lowNet = null, blowup = null;
+  rounds.forEach((round) => {
+    const { r, money: m } = roundMoney(round, scores, snakes, ctp, sideBets);
+    PLAYERS.forEach((p) => {
+      money[p] += m[p];
+      snakesN[p] += r.snakesByPlayer?.[p]?.count || 0;
+      if (r.netStrokes[p] != null && (!lowNet || r.netStrokes[p] < lowNet.v)) lowNet = { p, v: r.netStrokes[p], where: round.name };
+      for (let h = 0; h < round.holes; h++) {
+        const g = parseInt(scores[round.id]?.[h]?.[p], 10);
+        if (!isNaN(g) && (!blowup || g - round.pars[h] > blowup.d)) blowup = { p, d: g - round.pars[h], g, hole: h + 1, where: shortCourse(round) };
+      }
+    });
+  });
+  const order = [...PLAYERS].sort((a, b) => money[b] - money[a]);
+  const snakeKing = [...PLAYERS].sort((a, b) => snakesN[b] - snakesN[a])[0];
+  const swings = rounds.flatMap((r) => Object.values(EXTRAS.swings?.[r.id] || {}));
+  const slowest = swings.length ? Math.max(...swings.map((s) => s.secs)) : null;
+  const quote = seededPick(quotesFor(TRIP.pledge || PLAYERS[0]), 'night-' + day);
+  return { rounds, money, mvp: order[0], goat: order[order.length - 1], lowNet, blowup, snakeKing: snakesN[snakeKing] ? { p: snakeKing, n: snakesN[snakeKing] } : null, slowest, quote };
+}
+const dayDone = (day, scores) => ROUNDS.filter((r) => dayOf(r) === day).every((r) => roundFinished(r, scores));
+
+function AwardsCeremony({ day, scores, snakes, ctp, sideBets }) {
+  const me = useMe();
+  const [open, setOpen] = useState(true);
+  const a = nightAwards(day, scores, snakes, ctp, sideBets);
+  const votes = EXTRAS.awards?.[day] || {};
+  const vote = (award, p) => {
+    if (!me) { alert('Pick who you are on the home screen first.'); return; }
+    EXTRAS.patch('awards', [day, award, me], votes[award]?.[me] === p ? null : p);
+  };
+  const row = (icon, label, who, detail) => who && (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
+      <span style={{ fontSize: '20px', width: '26px', textAlign: 'center' }}>{icon}</span>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: '9px', letterSpacing: '0.8px', opacity: 0.6 }}>{label}</div>
+        <div style={{ fontSize: '14px', fontWeight: 600 }}>{lbName(who)} <span style={{ fontSize: '11px', opacity: 0.65, fontWeight: 400 }}>{detail}</span></div>
+      </div>
+      <PlayerAvatar player={who} size={28} />
+    </div>
+  );
+  return (
+    <div style={{ ...cardStyle('#e0c060'), background: 'linear-gradient(180deg, rgba(224, 192, 96, 0.14), rgba(244, 234, 213, 0.03))' }}>
+      <button onClick={() => setOpen(!open)} style={{ width: '100%', background: 'transparent', border: 'none', color: '#f4ead5', padding: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={cardTitle('#e0c060')}>🏆 {day.toUpperCase()} NIGHT AWARDS</span>
+        <span style={{ fontSize: '10px', opacity: 0.6 }}>{a.rounds.map(shortCourse).join(' + ')} {open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div style={{ marginTop: '8px' }}>
+          {row('👑', 'MVP · MOST MONEY', a.mvp, fmtMoney(a.money[a.mvp]))}
+          {row('🐐', 'THE GOAT (NOT THAT KIND)', a.goat, fmtMoney(a.money[a.goat]))}
+          {a.lowNet && row('🎯', 'LOW NET', a.lowNet.p, `${a.lowNet.v} at ${shortCourse({ name: a.lowNet.where })}`)}
+          {a.blowup && a.blowup.d >= 2 && row('💥', 'BLOW-UP OF THE DAY', a.blowup.p, `${a.blowup.g} on #${a.blowup.hole} ${a.blowup.where}`)}
+          {a.snakeKing && row('🐍', 'SNAKE KING', a.snakeKing.p, `${a.snakeKing.n} snakes`)}
+          {a.slowest && TRIP.swingTimer && row('⏱', 'SLOWEST SWING', TRIP.swingTimer.player, `${a.slowest}s`)}
+          {VOTED_AWARDS.map((aw) => {
+            const v = votes[aw.id] || {};
+            const tally = zeroMap();
+            Object.values(v).forEach((p) => { if (tally[p] != null) tally[p] += 1; });
+            const top = Math.max(...PLAYERS.map((p) => tally[p]));
+            return (
+              <div key={aw.id} style={{ padding: '8px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
+                <div style={{ fontSize: '9px', letterSpacing: '0.8px', opacity: 0.6, marginBottom: '5px' }}>{aw.icon} {aw.label.toUpperCase()} · VOTE{me ? ` AS ${lbName(me).toUpperCase()}` : ''}</div>
+                <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                  {PLAYERS.map((p) => (
+                    <button key={p} onClick={() => vote(aw.id, p)} style={{ ...pillBtn(me && v[me] === p, '#e0c060'), padding: '5px 8px', boxShadow: top > 0 && tally[p] === top ? '0 0 0 2px rgba(224,192,96,0.5)' : 'none' }}>
+                      {lbName(p)}{tally[p] ? ` · ${tally[p]}` : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          {a.quote && (
+            <div style={{ paddingTop: '10px', borderTop: '1px solid rgba(212, 165, 116, 0.12)', textAlign: 'center' }}>
+              <div style={{ fontSize: '9px', letterSpacing: '0.8px', opacity: 0.6 }}>💬 QUOTE OF THE NIGHT</div>
+              <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontStyle: 'italic', fontSize: '15px', color: '#d4a574', marginTop: '4px' }}>"{a.quote}"</div>
+              <div style={{ fontSize: '10px', opacity: 0.55 }}>— {lbName(TRIP.pledge || PLAYERS[0])}</div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+function LatestAwards({ scores, snakes, ctp, sideBets }) {
+  const days = tripDays().filter((d) => dayDone(d, scores) && ROUNDS.some((r) => dayOf(r) === d && Object.keys(scores[r.id] || {}).length));
+  if (!days.length) return null;
+  return <AwardsCeremony day={days[days.length - 1]} scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} />;
+}
+function AllAwards({ scores, snakes, ctp, sideBets }) {
+  const days = tripDays().filter((d) => dayDone(d, scores) && ROUNDS.some((r) => dayOf(r) === d && Object.keys(scores[r.id] || {}).length));
+  if (!days.length) return null;
+  return <div style={{ marginTop: '24px' }}>{days.map((d) => <AwardsCeremony key={d} day={d} scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} />)}</div>;
+}
+
+// ---------- power rankings (all-time Elo on net score, every round since 2024) ----------
+function powerRankings(roundsChrono) {
+  const rating = {}, before = {};
+  const lastTrip = roundsChrono.length ? roundsChrono[roundsChrono.length - 1].trip : null;
+  let snapped = false;
+  roundsChrono.forEach(({ trip, nets }) => {
+    if (trip === lastTrip && !snapped) { snapped = true; Object.keys(rating).forEach((p) => { before[p] = rating[p]; }); }
+    const ps = Object.keys(nets);
+    ps.forEach((p) => { if (rating[p] == null) rating[p] = 1500; });
+    const delta = {};
+    ps.forEach((a) => {
+      delta[a] = 0;
+      ps.forEach((b) => {
+        if (a === b) return;
+        const exp = 1 / (1 + 10 ** ((rating[b] - rating[a]) / 400));
+        const res = nets[a] < nets[b] ? 1 : nets[a] === nets[b] ? 0.5 : 0;
+        delta[a] += 12 * (res - exp);
+      });
+    });
+    ps.forEach((p) => { rating[p] += delta[p]; });
+  });
+  return Object.entries(rating).map(([p, r]) => ({ p, r: Math.round(r), ch: before[p] != null ? Math.round(r - before[p]) : null })).sort((a, b) => b.r - a.r);
+}
+
+// ---------- trip wrap-up video ----------
+async function loadImg(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+async function buildWrapSlides(scores, snakes, ctp, sideBets, locks, predictions) {
+  const W = 1080, H = 1350;
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const bg = (x) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#14361d'); g.addColorStop(1, '#06140a'); x.fillStyle = g; x.fillRect(0, 0, W, H); };
+  const SERIF = '"Fraunces", Georgia, serif', SANS = 'Inter, -apple-system, sans-serif';
+  const slides = [];
+  // Title
+  {
+    const c = mk(), x = c.getContext('2d'); bg(x);
+    try { const logo = await loadImg(TRIP.logo); x.drawImage(logo, (W - 760) / 2, 150, 760, 760 * (logo.height / logo.width)); } catch (e) { /* no logo */ }
+    x.textAlign = 'center'; x.fillStyle = '#d4a574'; x.font = `700 30px ${SANS}`; x.fillText('THE WRAP-UP', W / 2, 1020);
+    x.fillStyle = '#f4ead5'; x.font = `700 64px ${SERIF}`; x.fillText(TRIP.name, W / 2, 1100);
+    x.font = `500 30px ${SANS}`; x.fillStyle = 'rgba(244,234,213,0.7)'; x.fillText(TRIP.dates, W / 2, 1150);
+    slides.push(c);
+  }
+  // Each finished round's recap card, with its photos after it
+  for (const round of ROUNDS) {
+    if (!roundFinished(round, scores)) continue;
+    const blob = await makeRecapImage(round, scores, snakes, ctp, sideBets);
+    const url = URL.createObjectURL(blob);
+    try { const img = await loadImg(url); const c = mk(); c.getContext('2d').drawImage(img, 0, 0, W, H); slides.push(c); } finally { URL.revokeObjectURL(url); }
+    const photos = Object.entries(EXTRAS.photos?.[round.id] || {}).flatMap(([h, list]) => Object.values(list || {}).map((ph) => ({ h: Number(h), ph })));
+    for (const { h, ph } of photos.slice(0, 4)) {
+      try {
+        const img = await loadImg(ph.d);
+        const c = mk(), x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+        const s = Math.max(W / img.width, H / img.height);
+        x.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
+        const g = x.createLinearGradient(0, H - 300, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)'); x.fillStyle = g; x.fillRect(0, H - 300, W, 300);
+        x.textAlign = 'left'; x.fillStyle = '#d4a574'; x.font = `700 26px ${SANS}`; x.fillText('📸 EVIDENCE', 70, H - 130);
+        x.fillStyle = '#f4ead5'; x.font = `700 48px ${SERIF}`; x.fillText(`Hole ${h + 1} · ${round.name}`, 70, H - 70);
+        slides.push(c);
+      } catch (e) { /* skip a bad photo */ }
+    }
+  }
+  // Final standings
+  {
+    const { totals } = computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions);
+    const order = [...PLAYERS].sort((a, b) => totals[b].total - totals[a].total);
+    const c = mk(), x = c.getContext('2d'); bg(x);
+    x.textAlign = 'center'; x.fillStyle = '#d4a574'; x.font = `700 30px ${SANS}`; x.fillText('FINAL STANDINGS', W / 2, 220);
+    x.fillStyle = '#f4ead5'; x.font = `700 72px ${SERIF}`; x.fillText(`${lbName(order[0])} wins`, W / 2, 320);
+    order.forEach((p, i) => {
+      const y = 480 + i * 140;
+      x.fillStyle = i === 0 ? 'rgba(212,165,116,0.16)' : 'rgba(244,234,213,0.05)'; x.fillRect(110, y - 80, W - 220, 115);
+      x.textAlign = 'left'; x.fillStyle = '#f4ead5'; x.font = `600 50px ${SANS}`; x.fillText(`${i + 1}. ${lbName(p)}`, 150, y);
+      x.textAlign = 'right'; x.font = `700 52px ${SANS}`; x.fillStyle = totals[p].total >= 0 ? '#8fc06e' : '#e07070'; x.fillText(fmtMoney(totals[p].total), W - 150, y);
+    });
+    slides.push(c);
+  }
+  // Pledge verdict
+  if (TRIP.pledge) {
+    const st = pledgeStatus();
+    const c = mk(), x = c.getContext('2d'); bg(x);
+    try { const face = await loadImg('/marshall.png'); x.drawImage(face, (W - 600) / 2, 180, 600, 600 * (face.height / face.width)); } catch (e) { /* no photo */ }
+    x.textAlign = 'center'; x.fillStyle = '#c090d0'; x.font = `700 30px ${SANS}`; x.fillText('THE PLEDGE VERDICT', W / 2, 920);
+    const verdict = st.status === 'passed' ? 'WELCOME TO HERBTOWN' : st.status === 'failed' ? 'BLACKBALLED' : st.status === 'hung' ? 'HUNG JURY' : 'STILL PLEDGING';
+    x.fillStyle = st.status === 'passed' ? '#8fc06e' : st.status === 'failed' ? '#e07070' : '#d4a574'; x.font = `800 74px ${SERIF}`; x.fillText(verdict, W / 2, 1020);
+    x.fillStyle = '#f4ead5'; x.font = `500 34px ${SANS}`; x.fillText(`${lbName(TRIP.pledge)} · ${st.passed} pass · ${st.balled} blackball`, W / 2, 1090);
+    slides.push(c);
+  }
+  // Sign-off
+  {
+    const c = mk(), x = c.getContext('2d'); bg(x);
+    x.textAlign = 'center'; x.fillStyle = '#f4ead5'; x.font = `700 70px ${SERIF}`;
+    wrapText(x, TRIP.wrap?.signoff || 'See you next year, gents.', W - 200).forEach((ln, i) => x.fillText(ln, W / 2, 620 + i * 86));
+    x.fillStyle = '#d4a574'; x.font = `700 28px ${SANS}`; x.fillText('HERBTOWN CLASSIC', W / 2, 860);
+    slides.push(c);
+  }
+  return slides;
+}
+
+function TripVideoCard({ scores, snakes, ctp, sideBets, locks, predictions }) {
+  const canvasRef = useRef(null);
+  const [state, setState] = useState({ phase: 'idle' });
+  const anyDone = ROUNDS.some((r) => roundFinished(r, scores) && Object.keys(scores[r.id] || {}).length);
+  if (TRIP.status === 'past' && !anyDone) return null;
+  const supported = typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
+  const make = async () => {
+    setState({ phase: 'building' });
+    try {
+      await Promise.all(['700 64px Fraunces', '600 30px Inter'].map((f) => document.fonts.load(f))).catch(() => {});
+      const slides = await buildWrapSlides(scores, snakes, ctp, sideBets, locks, predictions);
+      const c = canvasRef.current;
+      const x = c.getContext('2d');
+      const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+      const rec = new MediaRecorder(c.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 6e6 } : undefined);
+      const chunks = [];
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      const done = new Promise((res) => { rec.onstop = res; });
+      const per = 2.6, fade = 0.5, total = slides.length * per;
+      setState({ phase: 'recording', total });
+      rec.start(250);
+      const t0 = performance.now();
+      await new Promise((res) => {
+        const frame = () => {
+          const t = (performance.now() - t0) / 1000;
+          if (t >= total) { res(); return; }
+          const i = Math.min(slides.length - 1, Math.floor(t / per));
+          const local = (t - i * per) / per;
+          const drawS = (s, k, alpha) => { const z = 1 + 0.06 * k; x.globalAlpha = alpha; x.drawImage(s, (c.width - c.width * z) / 2, (c.height - c.height * z) / 2, c.width * z, c.height * z); };
+          x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height);
+          drawS(slides[i], local, 1);
+          const into = t - i * per - (per - fade);
+          if (into > 0 && slides[i + 1]) drawS(slides[i + 1], 0, into / fade);
+          x.globalAlpha = 1;
+          setState((st) => (st.phase === 'recording' ? { ...st, t } : st));
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      });
+      rec.stop();
+      await done;
+      const blob = new Blob(chunks, { type: (mime || 'video/webm').split(';')[0] });
+      setState({ phase: 'ready', blob, url: URL.createObjectURL(blob), ext: blob.type.includes('mp4') ? 'mp4' : 'webm' });
+    } catch (e) {
+      console.error('wrap video', e);
+      setState({ phase: 'error' });
+    }
+  };
+  const share = async () => {
+    const file = new File([state.blob], `herbtown-${TRIP.id}.${state.ext}`, { type: state.blob.type });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: `${TRIP.name} wrap-up` }); } catch (e) { /* cancelled */ } }
+    else { const a = document.createElement('a'); a.href = state.url; a.download = file.name; a.click(); }
+  };
+  return (
+    <div style={{ ...cardStyle('rgba(192, 144, 208, 0.5)'), marginTop: '24px' }}>
+      <div style={{ ...cardTitle('#c090d0'), marginBottom: '6px' }}>🎬 TRIP WRAP-UP VIDEO</div>
+      <div style={{ fontSize: '11px', opacity: 0.7, marginBottom: '10px' }}>Every round recap, the evidence photos, the final standings and the pledge verdict, cut into one video for the group chat.</div>
+      <canvas ref={canvasRef} width={1080} height={1350} style={{ width: '100%', borderRadius: '10px', display: state.phase === 'recording' ? 'block' : 'none' }} />
+      {state.phase === 'recording' && <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '6px', textAlign: 'center' }}>Recording… {Math.round(((state.t || 0) / state.total) * 100)}%</div>}
+      {state.phase === 'ready' && (
+        <>
+          <video src={state.url} controls playsInline style={{ width: '100%', borderRadius: '10px' }} />
+          <button onClick={share} style={{ ...pillBtn(true, '#c090d0'), width: '100%', padding: '12px', marginTop: '8px' }}>SEND TO THE GROUP CHAT</button>
+        </>
+      )}
+      {(state.phase === 'idle' || state.phase === 'error' || state.phase === 'ready') && (
+        <button onClick={make} disabled={!supported || !anyDone} style={{ ...pillBtn(state.phase !== 'ready', '#c090d0'), width: '100%', padding: '12px', marginTop: '8px', opacity: supported && anyDone ? 1 : 0.4 }}>
+          {state.phase === 'ready' ? '↻ REMAKE IT' : '🎬 MAKE THE VIDEO'}
+        </button>
+      )}
+      {state.phase === 'building' && <div style={{ fontSize: '11px', opacity: 0.7, textAlign: 'center' }}>Cutting the tape…</div>}
+      {state.phase === 'error' && <div style={{ fontSize: '10px', color: '#e07070', marginTop: '6px' }}>Couldn't make the video on this phone. Try another browser.</div>}
+      {!supported && <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '6px' }}>This browser can't record video. Try Safari or Chrome.</div>}
+      {supported && !anyDone && <div style={{ fontSize: '10px', opacity: 0.6, marginTop: '6px' }}>Unlocks after the first round is finished.</div>}
     </div>
   );
 }
@@ -6125,10 +6919,15 @@ function SummaryView({ scores, snakes, ctp, sideBets, locks, predictions, setVie
         );
       })}
 
+      {TRIP.status !== 'past' && <div style={{ marginTop: '24px' }}><ExpensesCard /></div>}
       <ExpensesLedgerCard />
 
       {/* Settlements section */}
       <Settlements debts={debts} netDebts={netDebts} />
+
+      <AllAwards scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} />
+
+      <TripVideoCard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />
 
       {/* Per-round breakdown */}
       <div style={{ marginTop: '24px' }}>
