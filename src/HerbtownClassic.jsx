@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Trophy, ChevronLeft, ChevronRight, RotateCcw, Check, Flag, Crown, Grid3x3, X, Lock, Unlock } from 'lucide-react';
 import { subscribe, write } from './store';
 import { TRIPS, DEFAULT_TRIP_ID } from './trips';
@@ -77,7 +77,7 @@ function VsDivider() {
 const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
 
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
-let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, patch: () => {} };
+let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, patch: () => {} };
 
 // ============= MARSH OVER/UNDER =============
 // Every hole, the other players can take the over or under on the pledge making double bogey
@@ -301,6 +301,10 @@ export default function HerbtownClassic() {
   const [ou, setOu] = useState({});
   const [ghin, setGhin] = useState({});
   const [swings, setSwings] = useState({});
+  const [gators, setGators] = useState({});
+  const [photos, setPhotos] = useState({});
+  const [calcutta, setCalcutta] = useState({});
+  const [quotes, setQuotes] = useState({});
   const [view, setView] = useState('home');
 
   // Database path for this trip (Big Cedar lives at the root, newer trips under trips/<id>)
@@ -310,7 +314,7 @@ export default function HerbtownClassic() {
     if (id === tripId) return;
     localStorage.setItem('herbtown-trip', id);
     setLoading(true);
-    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({});
+    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({}); setGators({}); setPhotos({}); setCalcutta({}); setQuotes({});
     setRoundIdx(0);
     setView('home');
     setTripId(id);
@@ -329,6 +333,10 @@ export default function HerbtownClassic() {
       subscribe(dbPath('ou'), (v) => setOu(v || {})),
       subscribe(dbPath('swings'), (v) => setSwings(v || {})),
       subscribe(dbPath('ghin'), (v) => setGhin(v || {})),
+      subscribe(dbPath('gators'), (v) => setGators(v || {})),
+      subscribe(dbPath('photos'), (v) => setPhotos(v || {})),
+      subscribe(dbPath('calcutta'), (v) => setCalcutta(v || {})),
+      subscribe(dbPath('quotes'), (v) => setQuotes(v || {})),
     ];
     return () => unsubs.forEach((u) => u());
   }, [tripId]);
@@ -348,7 +356,7 @@ export default function HerbtownClassic() {
 
   // Write one value deep inside a collection (e.g. scores/<round>/<hole>/<player>) so two
   // phones entering scores at once never overwrite each other's holes.
-  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin };
+  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin, gators: setGators, photos: setPhotos, calcutta: setCalcutta, quotes: setQuotes };
   const patch = async (key, parts, value) => {
     const setIn = (obj, [head, ...rest]) => {
       const base = Array.isArray(obj) ? Object.assign({}, obj) : { ...(obj || {}) };
@@ -381,9 +389,11 @@ export default function HerbtownClassic() {
     await write(dbPath('ou'), null);
     await write(dbPath('swings'), null);
     await write(dbPath('ghin'), null);
+    await write(dbPath('gators'), null);
+    await write(dbPath('photos'), null);
   };
 
-  EXTRAS = { ou, swings, ghin, pledge, locks, patch };
+  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, patch };
 
   if (loading) {
     return (
@@ -471,6 +481,7 @@ export default function HerbtownClassic() {
       )}
       {view === 'pastTrips' && <PastTripsView setView={setView} switchTrip={switchTrip} />}
       {view === 'futureTrips' && <FutureTripsView setView={setView} />}
+      {view === 'hof' && <HallOfFameView setView={setView} trip={trip} />}
     </div>
   );
 }
@@ -548,6 +559,7 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
             </>
           )}
         </div>
+        <MuteButton />
       </div>
 
       {/* TRIP COMPLETE WRAP-UP — shows when all rounds locked */}
@@ -609,7 +621,13 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
       )}
 
       {/* Live Tracker (only mid-trip) */}
+      {!tripComplete && <NextTeeCard scores={scores} setRoundIdx={setRoundIdx} setView={setView} />}
+
       {!tripComplete && <LiveTracker scores={scores} setRoundIdx={setRoundIdx} setView={setView} />}
+
+      {trip.status !== 'past' && <FeedCard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} />}
+
+      {!tripComplete && trip.status !== 'past' && <QuoteBox />}
 
       {/* Current round awards (only shows if there's an active round) */}
       {!tripComplete && (() => {
@@ -631,8 +649,12 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
 
       {trip.pledge && <PledgeTracker player={trip.pledge} pledge={pledge} savePledge={savePledge} />}
 
+      {!tripComplete && trip.status !== 'past' && <OddsBoard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} predictions={predictions} />}
+
       {/* Trip Standings */}
       <TripStandings scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />
+
+      {calcuttaCfg() && <CalcuttaCard scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} locks={locks} predictions={predictions} />}
 
       {/* Rounds — split into upcoming and past (locked) */}
       {(() => {
@@ -724,7 +746,11 @@ function HomeView({ setRoundIdx, setView, scores, snakes, ctp, sideBets, locks, 
       })()}
 
       {/* Footer actions */}
-      <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+      <button
+        onClick={() => setView('hof')}
+        style={{ width: '100%', marginTop: '16px', padding: '14px', background: 'linear-gradient(90deg, rgba(212, 165, 116, 0.2), rgba(201, 162, 39, 0.12))', border: '1px solid rgba(212, 165, 116, 0.6)', borderRadius: '14px', color: '#e0c060', fontSize: '11px', letterSpacing: '1.2px', fontWeight: 700 }}
+      >🏛 HERBTOWN HALL OF FAME</button>
+      <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
         <button
           onClick={() => setView('summary')}
           style={{
@@ -1335,7 +1361,7 @@ function TripStandings({ scores, snakes, ctp, sideBets, locks, predictions }) {
 function computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions) {
   const tripComplete = ROUNDS.every((r) => !!locks?.[r.id]);
   const totals = {};
-  PLAYERS.forEach((p) => { totals[p] = { stroke: 0, match: 0, snake: 0, ctp: 0, side: 0, prediction: 0, total: 0, matchPoints: 0 }; });
+  PLAYERS.forEach((p) => { totals[p] = { stroke: 0, match: 0, snake: 0, ctp: 0, side: 0, prediction: 0, total: 0, matchPoints: 0, calcutta: 0 }; });
 
   // Pairwise debts: debts[from][to] = amount from owes to (positive)
   const debts = {};
@@ -1407,14 +1433,22 @@ function computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions) {
     });
   });
 
-  // Marsh over/under picks (side action)
+  // Marsh over/under picks + gator over/under (side action)
   ROUNDS.forEach((round) => {
-    computeOUDebts(round, scores).forEach(({ from, to, amount }) => {
+    [...computeOUDebts(round, scores), ...computeGatorDebts(round, scores)].forEach(({ from, to, amount }) => {
       debts[from][to] += amount;
       totals[from].side -= amount;
       totals[to].side += amount;
     });
   });
+
+  // Calcutta: ranked on everything else, paid out once the whole trip is locked
+  if (tripComplete && calcuttaCfg() && Object.keys(EXTRAS.calcutta?.lots || {}).length) {
+    const pre = Object.fromEntries(PLAYERS.map((p) => [p, totals[p].stroke + totals[p].match + totals[p].snake + totals[p].ctp + totals[p].side + totals[p].prediction]));
+    const res = calcuttaResult(pre);
+    calcuttaDebts(res.net).forEach(({ from, to, amount }) => { debts[from][to] += amount; });
+    PLAYERS.forEach((p) => { totals[p].calcutta = res.net[p]; totals[p].side += res.net[p]; });
+  }
 
   PLAYERS.forEach((p) => {
     totals[p].total = totals[p].stroke + totals[p].match + totals[p].snake + totals[p].ctp + totals[p].side + totals[p].prediction;
@@ -1516,6 +1550,10 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
 
   const setHoleScore = (holeIdx, player, value) => {
     if (isLocked) return;
+    const g = parseInt(value, 10);
+    const prev = parseInt(roundScores[holeIdx]?.[player], 10);
+    const par = round.pars[holeIdx] || 4;
+    if (!isNaN(g) && g < par && !(prev < par)) SFX.play('birdie');
     patch('scores', [round.id, holeIdx, player], value);
   };
 
@@ -1524,6 +1562,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
     // Normalize current value to array (handles legacy string entries)
     const current = snakes[round.id]?.[holeIdx];
     let arr = Array.isArray(current) ? [...current] : (current ? [current] : []);
+    if (!arr.includes(player)) SFX.play('hiss');
     arr = arr.includes(player) ? arr.filter((p) => p !== player) : [...arr, player];
     patch('snakes', [round.id, holeIdx], arr);
   };
@@ -1815,6 +1854,8 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
 
       {TRIP.swingTimer && <SwingTimer round={round} currentHole={currentHole} />}
 
+      {gatorCfg() && <GatorCard round={round} scores={scores} />}
+
       {ghinEnabled() && <GhinCard round={round} scores={scores} />}
 
       {TRIP.pledge && <PledgeVoteCard round={round} scores={scores} />}
@@ -1828,6 +1869,8 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
         onEditPredictions={() => setShowPredictionModal(true)}
         isLocked={isLocked}
       />
+
+      <RecapButton round={round} scores={scores} snakes={snakes} ctp={ctp} sideBets={sideBets} />
 
       {/* Awards moved here — below score entry to keep inputs stable */}
       <AwardsBanner round={round} scores={scores} snakes={snakes} ctp={ctp} />
@@ -1995,7 +2038,7 @@ function PlayerAvatar({ player, size = 24, showBorder = false }) {
 
 // Shame display: sticker + speech bubble for snake holders
 function ShameSticker({ player, avatarSize = 90, seed = '' }) {
-  const quotes = PLAYER_QUOTES[player] || [];
+  const quotes = quotesFor(player);
   // Stable pseudo-random pick: seed combines player name + seed (e.g., round id or hour)
   // so it doesn't flicker on every render but varies by context
   let hash = 0;
@@ -2652,6 +2695,8 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
 
       {ouConfig() && Object.keys(EXTRAS.ou?.[round.id]?.[holeIdx] || {}).length > 0 && <MarshOUCard round={round} holeIdx={holeIdx} roundScores={roundScores} />}
 
+      {TRIP.status !== 'past' && holeIdx < round.holes && <EvidencePhotos round={round} holeIdx={holeIdx} />}
+
       {TRIP.pledgeCriteria && <PledgeHoleCard round={round} holeIdx={holeIdx} />}
 
       {/* Action buttons: Side bet + Clear hole */}
@@ -2708,6 +2753,7 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
       return;
     }
     if (!confirm(lbName(cfg.player) + ' picked up on hole ' + (holeIdx + 1) + '? Pick-up bets pay 2:1.')) return;
+    SFX.play('trombone');
     EXTRAS.patch('ou', [round.id, holeIdx, '_pickup'], true);
     // A pickup goes on the card as the max (triple bogey) if no score is in yet
     const cur = roundScores?.[holeIdx]?.[cfg.player];
@@ -2808,6 +2854,7 @@ function SwingTimer({ round, currentHole }) {
   const elapsed = startedAt ? (now - startedAt) / 1000 : 0;
   const over = elapsed > cfg.limit;
   const locked = !!EXTRAS.locks?.[round.id];
+  useEffect(() => { if (over) SFX.play('buzzer'); }, [over]);
 
   const stop = () => {
     const secs = Math.round(((Date.now() - startedAt) / 1000) * 10) / 10;
@@ -2873,6 +2920,1071 @@ function SwingTimer({ round, currentHole }) {
             </div>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+// =====================================================================
+// ============= EPIC UPGRADES (feed, sounds, gators, tee times, recap,
+// ============= hall of fame, odds, photos, calcutta, quotes) ==========
+// =====================================================================
+
+const cardStyle = (accent = 'rgba(212, 165, 116, 0.3)') => ({
+  background: 'rgba(244, 234, 213, 0.04)',
+  border: `1px solid ${accent}`,
+  padding: '14px',
+  marginBottom: '16px',
+  borderRadius: '14px',
+});
+const cardTitle = (color = '#d4a574') => ({ fontSize: '10px', letterSpacing: '1.2px', color, fontWeight: 700 });
+const pillBtn = (active, color = '#d4a574') => ({
+  padding: '7px 10px', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.6px', fontWeight: 700,
+  background: active ? color : 'transparent', color: active ? '#0a1f0f' : color,
+  border: `1px solid ${active ? color : 'rgba(212, 165, 116, 0.35)'}`,
+});
+const shortCourse = (round) => (round?.name || '').replace('Streamsong ', '');
+const fmtMoney = (v) => (v >= 0 ? '+$' : '-$') + Math.abs(Math.round(v));
+
+// ---------- quotes (built-in + added in the app) ----------
+const quotesFor = (player) => [
+  ...(PLAYER_QUOTES[player] || []),
+  ...Object.values(EXTRAS.quotes?.[player] || {}).map((q) => q?.text).filter(Boolean),
+];
+const seededPick = (list, seed) => {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) { hash = ((hash << 5) - hash) + seed.charCodeAt(i); hash |= 0; }
+  return list.length ? list[Math.abs(hash) % list.length] : null;
+};
+
+// ---------- sounds (synthesized, no files) ----------
+const SFX = (() => {
+  let ctx = null;
+  const ac = () => {
+    try {
+      if (!ctx) {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return null;
+        ctx = new C();
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    } catch (e) { return null; }
+  };
+  const isMuted = () => typeof localStorage !== 'undefined' && localStorage.getItem('herbtown-mute') === '1';
+  const tone = (c, { type = 'sine', f0, f1, t0 = 0, dur = 0.3, vol = 0.2 }) => {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    const s = c.currentTime + t0;
+    o.frequency.setValueAtTime(f0, s);
+    if (f1) o.frequency.exponentialRampToValueAtTime(f1, s + dur);
+    g.gain.setValueAtTime(0.0001, s);
+    g.gain.exponentialRampToValueAtTime(vol, s + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(s); o.stop(s + dur + 0.05);
+  };
+  const sounds = {
+    hiss: (c) => {
+      const len = Math.floor(c.sampleRate * 1.1);
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 6000; bp.Q.value = 0.8;
+      const g = c.createGain();
+      const s = c.currentTime;
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.exponentialRampToValueAtTime(0.4, s + 0.15);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + 1.1);
+      src.connect(bp); bp.connect(g); g.connect(c.destination);
+      src.start(s);
+    },
+    buzzer: (c) => {
+      tone(c, { type: 'square', f0: 120, dur: 0.45, vol: 0.18 });
+      tone(c, { type: 'square', f0: 120, t0: 0.55, dur: 0.8, vol: 0.18 });
+    },
+    trombone: (c) => {
+      [[392, 0], [370, 0.45], [349, 0.9]].forEach(([f, t]) => tone(c, { type: 'sawtooth', f0: f, t0: t, dur: 0.42, vol: 0.12 }));
+      tone(c, { type: 'sawtooth', f0: 330, f1: 290, t0: 1.35, dur: 1.2, vol: 0.12 });
+    },
+    birdie: (c) => {
+      tone(c, { f0: 1320, dur: 0.15, vol: 0.15 });
+      tone(c, { f0: 1760, t0: 0.12, dur: 0.25, vol: 0.15 });
+      tone(c, { f0: 2350, t0: 0.26, dur: 0.4, vol: 0.12 });
+    },
+    gator: (c) => tone(c, { type: 'sawtooth', f0: 95, f1: 55, dur: 0.7, vol: 0.22 }),
+    cash: (c) => {
+      tone(c, { type: 'triangle', f0: 2000, dur: 0.12, vol: 0.15 });
+      tone(c, { type: 'triangle', f0: 2600, t0: 0.1, dur: 0.35, vol: 0.15 });
+    },
+  };
+  return {
+    play: (name) => {
+      if (isMuted()) return;
+      const c = ac();
+      if (!c || !sounds[name]) return;
+      try { sounds[name](c); } catch (e) { /* audio is best effort */ }
+    },
+    isMuted,
+    setMuted: (m) => localStorage.setItem('herbtown-mute', m ? '1' : '0'),
+  };
+})();
+
+function MuteButton() {
+  const [m, setM] = useState(SFX.isMuted());
+  return (
+    <button
+      onClick={() => { SFX.setMuted(!m); setM(!m); if (m) setTimeout(() => SFX.play('birdie'), 30); }}
+      style={{ marginTop: '8px', padding: '5px 10px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: '#d4a574', borderRadius: '14px', fontSize: '9px', letterSpacing: '0.8px', fontWeight: 600 }}
+    >{m ? '🔇 SOUND OFF' : '🔊 SOUND ON'}</button>
+  );
+}
+
+// ---------- tee times ----------
+const DOW = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+// 'Wednesday 2:38PM' + trip startDate → local 'YYYY-MM-DDTHH:MM'
+function teeLocal(round) {
+  if (!TRIP.startDate || !round?.day) return null;
+  const m = round.day.match(/^(\w+)\s+(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i);
+  if (!m) return null;
+  const wd = DOW.indexOf(m[1].toLowerCase());
+  if (wd < 0) return null;
+  const start = new Date(TRIP.startDate + 'T12:00:00Z');
+  const d = new Date(start.getTime() + ((wd - start.getUTCDay() + 7) % 7) * 86400000);
+  let hh = parseInt(m[2], 10) % 12;
+  if (m[4].toUpperCase() === 'PM') hh += 12;
+  return `${d.toISOString().slice(0, 10)}T${String(hh).padStart(2, '0')}:${m[3] || '00'}`;
+}
+const teeTime = (round) => { const l = teeLocal(round); return l ? new Date(l + ':00' + (TRIP.utcOffset || 'Z')) : null; };
+const tripStartsAt = () => (TRIP.startDate ? new Date(TRIP.startDate + 'T00:00:00' + (TRIP.utcOffset || 'Z')) : null);
+const tripStarted = () => { const s = tripStartsAt(); return s ? Date.now() >= s.getTime() : true; };
+
+const WX_ICON = (code) => (code === 0 ? '☀️' : code <= 2 ? '🌤' : code === 3 ? '☁️' : code <= 48 ? '🌫' : code <= 67 ? '🌧' : code <= 77 ? '❄️' : code <= 82 ? '🌦' : '⛈');
+function fmtCountdown(ms) {
+  if (ms <= 0) return 'on the course now';
+  const min = Math.floor(ms / 60000);
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), mm = min % 60;
+  if (d >= 2) return `in ${d} days`;
+  if (d >= 1) return `in ${d}d ${h}h`;
+  if (h >= 1) return `in ${h}h ${mm}m`;
+  return `in ${mm} min`;
+}
+
+function NextTeeCard({ scores, setRoundIdx, setView }) {
+  const [now, setNow] = useState(Date.now());
+  const [wx, setWx] = useState(null);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  const next = ROUNDS.map((r, i) => ({ r, i, t: teeTime(r), local: teeLocal(r) }))
+    .find(({ r, t }) => t && !roundFinished(r, scores) && t.getTime() > now - 5.5 * 3600e3);
+  const msAway = next ? next.t.getTime() - now : 0;
+  const forecastable = !!next && !!TRIP.coords && msAway < 15 * 86400e3;
+  useEffect(() => {
+    setWx(null);
+    if (!forecastable) return;
+    const date = next.local.slice(0, 10);
+    const { lat, lon } = TRIP.coords;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+      '&hourly=temperature_2m,precipitation_probability,wind_speed_10m,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph' +
+      `&timezone=${encodeURIComponent(TRIP.tz || 'auto')}&start_date=${date}&end_date=${date}`;
+    let alive = true;
+    fetch(url).then((r) => r.json()).then((j) => {
+      if (!alive || !j?.hourly?.time) return;
+      const i = j.hourly.time.indexOf(next.local.slice(0, 13) + ':00');
+      if (i < 0) return;
+      const temps = j.hourly.temperature_2m;
+      setWx({
+        temp: Math.round(temps[i]),
+        hi: Math.round(Math.max(...temps)),
+        rain: j.hourly.precipitation_probability?.[i],
+        wind: Math.round(j.hourly.wind_speed_10m[i]),
+        icon: WX_ICON(j.hourly.weather_code[i]),
+      });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [next?.r.id, forecastable]);
+  if (!next) return null;
+  const when = next.t.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: TRIP.tz || undefined });
+  const live = msAway <= 0;
+  return (
+    <button
+      onClick={() => { setRoundIdx(next.i); setView('round'); }}
+      style={{ ...cardStyle(live ? '#6b9e4e' : 'rgba(212, 165, 116, 0.3)'), width: '100%', color: '#f4ead5', textAlign: 'left', display: 'block' }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={cardTitle(live ? '#8fc06e' : '#d4a574')}>{live ? '⛳ NOW PLAYING' : next.i === 0 ? '⏳ FIRST TEE' : '⏳ NEXT TEE TIME'}</span>
+        <span style={{ fontSize: '10px', opacity: 0.6 }}>{when}</span>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '6px' }}>
+        <span style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '22px' }}>{next.r.name}</span>
+        <span style={{ fontSize: '15px', fontWeight: 700, color: '#d4a574' }}>{fmtCountdown(msAway)}</span>
+      </div>
+      <div style={{ fontSize: '11px', opacity: 0.75, marginTop: '6px' }}>
+        {wx ? (
+          <>{wx.icon} {wx.temp}° at the tee (high {wx.hi}°) · 💨 {wx.wind} mph{wx.rain != null ? ` · 🌧 ${wx.rain}%` : ''}</>
+        ) : forecastable ? 'Loading forecast…' : TRIP.coords ? 'Forecast shows up 2 weeks out' : ''}
+      </div>
+    </button>
+  );
+}
+
+// ---------- the wire (auto trash-talk feed) ----------
+function buildFeed(scores, snakes, ctp, sideBets) {
+  const ev = [];
+  const add = (k, icon, text, where) => ev.push({ k, icon, text, where });
+  const at = (ri, h, pri) => ri * 10000 + h * 100 + pri;
+  const cfg = ouConfig();
+  let record = 0;
+  ROUNDS.forEach((round, ri) => {
+    const rs = scores[round.id] || {};
+    const where = shortCourse(round);
+    for (let h = 0; h < round.holes; h++) {
+      const hs = rs[h] || {};
+      const par = round.pars[h] || 4;
+      const picks = EXTRAS.ou?.[round.id]?.[h] || {};
+      PLAYERS.forEach((p) => {
+        const g = parseInt(hs[p], 10);
+        if (isNaN(g)) return;
+        const d = g - par;
+        if (g === 1) add(at(ri, h, 9), '🚨', `ACE! ${lbName(p)} holed it on #${h + 1}`, where);
+        else if (d <= -2) add(at(ri, h, 8), '🦅', `${lbName(p)} eagled #${h + 1}`, where);
+        else if (d === -1) add(at(ri, h, 7), '🐦', `${lbName(p)} birdied #${h + 1}`, where);
+        else if (d >= 3 && !(picks._pickup && cfg && p === cfg.player)) add(at(ri, h, 3), '💥', `${lbName(p)} carded a${[8, 11, 18].includes(g) ? 'n' : ''} ${g} on #${h + 1}. Brutal.`, where);
+      });
+      const sn = snakes[round.id]?.[h];
+      (Array.isArray(sn) ? sn : sn ? [sn] : []).forEach((p) => add(at(ri, h, 5), '🐍', `${lbName(p)} 3-putted #${h + 1}`, where));
+      const cw = ctp[round.id]?.[h];
+      if (cw && PLAYERS.includes(cw)) add(at(ri, h, 4), '📍', `${lbName(cw)} won closest to the pin on #${h + 1}`, where);
+      if (cfg) {
+        const bettors = Object.keys(picks).filter((b) => b !== '_pickup');
+        const out = ouOutcome(round, h, rs);
+        const cashers = (o) => bettors.filter((b) => ouPickResult(picks[b], o, cfg.value) > 0).map(lbName);
+        if (out === 'pickup') {
+          const c = cashers('pickup');
+          add(at(ri, h, 6), '🫳', `${lbName(cfg.player)} picked up on #${h + 1}${c.length ? `. ${c.join(' & ')} cash${c.length === 1 ? 'es' : ''} in` : ''}`, where);
+        } else if ((out === 'over' || out === 'under') && bettors.length) {
+          const c = cashers(out);
+          add(at(ri, h, 2), '🎯', `${lbName(cfg.player)} went ${out === 'over' ? 'OVER double' : 'under double'} on #${h + 1}${c.length ? ` · ${c.join(' & ')} win${c.length === 1 ? 's' : ''}` : ` · ${lbName(cfg.player)} wins`}`, where);
+        }
+      }
+      const sides = getHoleSides(round, h);
+      if (sides && !sides.soloPlayer && RULES.matchScoring === 'lowHigh' && PLAYERS.every((p) => hs[p] != null && hs[p] !== '')) {
+        const net = Object.fromEntries(PLAYERS.map((p) => [p, holeNet(round, hs, p, h)]));
+        const { points } = teamHolePoints(sides, net);
+        if (points.length === 2 && points[0].winners === points[1].winners) add(at(ri, h, 1), '🧹', `${points[0].winners.map(lbName).join(' & ')} swept #${h + 1}`, where);
+      }
+      const bets = sideBets?.[round.id]?.[h];
+      (Array.isArray(bets) ? bets : Object.values(bets || {})).forEach((b) => {
+        if (b?.winner && PLAYERS.includes(b.winner)) add(at(ri, h, 4), '⚡', `${lbName(b.winner)} won a $${b.amount} side bet on #${h + 1}`, where);
+      });
+      const nPhotos = Object.keys(EXTRAS.photos?.[round.id]?.[h] || {}).length;
+      if (nPhotos) add(at(ri, h, 2), '📸', `${nPhotos === 1 ? 'New evidence' : nPhotos + ' pieces of evidence'} from #${h + 1}`, where);
+    }
+    if (TRIP.swingTimer) {
+      const limit = TRIP.swingTimer.limit;
+      Object.entries(EXTRAS.swings?.[round.id] || {}).sort((a, b) => Number(a[0]) - Number(b[0])).forEach(([, t]) => {
+        const h = (t.hole || 1) - 1;
+        if (t.secs > limit && record > 0 && t.secs > record) add(at(ri, h, 6), '⏱', `${t.secs}s over the ball on #${t.hole}. New shot clock record.`, where);
+        else if (t.secs > limit) add(at(ri, h, 5), '⏱', `${t.secs}s over the ball on #${t.hole}. Delay of game.`, where);
+        record = Math.max(record, t.secs);
+      });
+    }
+    const gn = EXTRAS.gators?.[round.id]?.n || 0;
+    if (gn) add(at(ri, 99, 0), '🐊', `${gn} gator${gn > 1 ? 's' : ''} spotted`, where);
+    if (TRIP.pledge) {
+      const v = roundVerdict(round.id);
+      if (v.verdict === 'pass') add(at(ri, 98, 0), '🗳', `${lbName(TRIP.pledge)} survived the vote (${v.pass}–${v.ball})`, where);
+      if (v.verdict === 'blackball') add(at(ri, 98, 0), '⚫', `${lbName(TRIP.pledge)} got blackballed (${v.ball}–${v.pass})`, where);
+    }
+  });
+  // Before the first tee: calcutta bids and new quotes
+  const pre = (ts) => (ts ? ts / 1e13 - 1 : -1);
+  Object.entries(EXTRAS.calcutta?.lots || {}).forEach(([p, lot]) => {
+    if (lot?.owner) add(pre(lot.ts), '💰', `${lbName(lot.owner)} leads the bidding on ${lbName(p)} at $${lot.amount}`, 'Calcutta');
+  });
+  Object.entries(EXTRAS.quotes || {}).forEach(([p, qs]) => Object.values(qs || {}).forEach((q) => {
+    if (q?.text) add(pre(q.ts), '💬', `${lbName(p)}: "${q.text}"`, 'New quote');
+  }));
+  ev.sort((a, b) => b.k - a.k);
+  return ev;
+}
+
+function FeedCard({ scores, snakes, ctp, sideBets }) {
+  const [more, setMore] = useState(false);
+  const ev = buildFeed(scores, snakes, ctp, sideBets);
+  const shown = ev.slice(0, more ? 30 : 5);
+  return (
+    <div style={cardStyle()}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+        <span className="pulse-dot" style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#c44b4b', display: 'inline-block' }}></span>
+        <span style={cardTitle()}>THE WIRE</span>
+        <span style={{ fontSize: '9px', opacity: 0.5, marginLeft: 'auto' }}>live from the course</span>
+      </div>
+      {ev.length === 0 && <div style={{ fontSize: '12px', opacity: 0.6, fontStyle: 'italic' }}>Quiet… too quiet. Nothing's happened yet.</div>}
+      {shown.map((e, i) => (
+        <div key={i} style={{ display: 'flex', gap: '8px', padding: '6px 0', borderTop: i ? '1px solid rgba(212, 165, 116, 0.12)' : 'none', alignItems: 'baseline' }}>
+          <span style={{ fontSize: '15px', width: '20px', textAlign: 'center' }}>{e.icon}</span>
+          <span style={{ fontSize: '12px', flex: 1, lineHeight: 1.35 }}>{e.text}</span>
+          <span style={{ fontSize: '9px', opacity: 0.45, whiteSpace: 'nowrap' }}>{e.where}</span>
+        </div>
+      ))}
+      {ev.length > 5 && (
+        <button onClick={() => setMore(!more)} style={{ marginTop: '6px', background: 'transparent', border: 'none', color: '#d4a574', fontSize: '10px', letterSpacing: '0.8px', padding: 0 }}>
+          {more ? 'SHOW LESS ▲' : `SHOW MORE (${Math.min(ev.length, 30) - 5}) ▼`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------- gator watch ----------
+const gatorCfg = () => TRIP.gatorOU || null;
+function computeGatorDebts(round, scores) {
+  const cfg = gatorCfg();
+  const g = EXTRAS.gators?.[round.id];
+  if (!cfg || !g || g.line == null || !roundFinished(round, scores)) return [];
+  const n = g.n || 0;
+  if (n === g.line) return [];
+  const win = n > g.line ? 'over' : 'under';
+  const picks = g.picks || {};
+  const winners = PLAYERS.filter((p) => picks[p] === win);
+  const losers = PLAYERS.filter((p) => picks[p] && picks[p] !== win);
+  const debts = [];
+  losers.forEach((from) => winners.forEach((to) => debts.push({ from, to, amount: cfg.value })));
+  return debts;
+}
+
+function GatorCard({ round, scores }) {
+  const cfg = gatorCfg();
+  const g = EXTRAS.gators?.[round.id] || {};
+  const n = g.n || 0;
+  const line = g.line ?? cfg.defaultLine;
+  const picks = g.picks || {};
+  const locked = !!EXTRAS.locks?.[round.id];
+  const picksOpen = !locked && n === 0;
+  const finished = roundFinished(round, scores);
+  const bump = (d) => {
+    if (locked) return;
+    if (g.line == null) EXTRAS.patch('gators', [round.id, 'line'], line);
+    EXTRAS.patch('gators', [round.id, 'n'], Math.max(0, n + d) || null);
+    if (d > 0) SFX.play('gator');
+  };
+  const setLine = (v) => picksOpen && EXTRAS.patch('gators', [round.id, 'line'], Math.max(0.5, v));
+  const pick = (p, side) => {
+    if (!picksOpen) return;
+    if (g.line == null) EXTRAS.patch('gators', [round.id, 'line'], line);
+    EXTRAS.patch('gators', [round.id, 'picks', p], picks[p] === side ? null : side);
+  };
+  const result = finished && g.line != null ? (n > line ? 'over' : 'under') : null;
+  return (
+    <div style={{ ...cardStyle('rgba(107, 158, 78, 0.5)'), marginTop: '12px', marginBottom: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={cardTitle('#8fc06e')}>🐊 GATOR WATCH</span>
+        <span style={{ fontSize: '10px', opacity: 0.6 }}>O/U {line} · ${cfg.value} a man</span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', margin: '10px 0' }}>
+        <button disabled={locked || n === 0} onClick={() => bump(-1)} style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'transparent', border: '1px solid rgba(143, 192, 110, 0.5)', color: '#8fc06e', fontSize: '20px', opacity: locked || n === 0 ? 0.3 : 1 }}>−</button>
+        <div style={{ textAlign: 'center', minWidth: '70px' }}>
+          <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '40px', lineHeight: 1 }}>{n}</div>
+          <div style={{ fontSize: '9px', opacity: 0.6, letterSpacing: '0.8px' }}>SPOTTED</div>
+        </div>
+        <button disabled={locked} onClick={() => bump(1)} style={{ padding: '10px 16px', borderRadius: '14px', background: '#6b9e4e', border: 'none', color: '#0a1f0f', fontSize: '12px', fontWeight: 700, letterSpacing: '0.6px', opacity: locked ? 0.3 : 1 }}>+ GATOR</button>
+      </div>
+      {picksOpen && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontSize: '10px', marginBottom: '8px' }}>
+          <span style={{ opacity: 0.6 }}>LINE</span>
+          <button onClick={() => setLine(line - 1)} style={pillBtn(false, '#8fc06e')}>−</button>
+          <span style={{ fontWeight: 700, color: '#8fc06e', fontSize: '13px' }}>{line}</span>
+          <button onClick={() => setLine(line + 1)} style={pillBtn(false, '#8fc06e')}>+</button>
+        </div>
+      )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+        {PLAYERS.map((p) => (
+          <div key={p} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', background: 'rgba(0,0,0,0.2)', padding: '5px 7px', borderRadius: '12px' }}>
+            <span style={{ fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lbName(p)}</span>
+            <span style={{ display: 'flex', gap: '3px' }}>
+              {['over', 'under'].map((s) => (
+                <button key={s} disabled={!picksOpen} onClick={() => pick(p, s)} style={{ ...pillBtn(picks[p] === s, result && picks[p] === s ? (result === s ? '#6b9e4e' : '#c44b4b') : '#8fc06e'), padding: '4px 6px', fontSize: '9px', opacity: !picksOpen && picks[p] !== s ? 0.35 : 1 }}>{s === 'over' ? 'O' : 'U'}</button>
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '8px', textAlign: 'center' }}>
+        {result ? `Final: ${n} gators · the ${result.toUpperCase()} hits` : picksOpen ? 'Set the line and pick before the first sighting · picks lock at gator #1' : 'Picks locked · settles when the round is done'}
+      </div>
+    </div>
+  );
+}
+
+// ---------- evidence photos ----------
+async function compressPhoto(file, max = 900, quality = 0.62) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const s = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * s);
+    c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', quality);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function EvidencePhotos({ round, holeIdx }) {
+  const inputRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(null);
+  const locked = !!EXTRAS.locks?.[round.id];
+  const list = Object.entries(EXTRAS.photos?.[round.id]?.[holeIdx] || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try {
+      const d = await compressPhoto(file);
+      await EXTRAS.patch('photos', [round.id, holeIdx, Date.now()], { d, ts: Date.now() });
+    } catch (err) {
+      alert("Couldn't add that photo.");
+    }
+    setBusy(false);
+  };
+  const remove = (key) => {
+    if (!confirm('Delete this photo?')) return;
+    EXTRAS.patch('photos', [round.id, holeIdx, key], null);
+    setOpen(null);
+  };
+  return (
+    <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+      <input ref={inputRef} type="file" accept="image/*" onChange={onFile} style={{ display: 'none' }} />
+      <button
+        onClick={() => inputRef.current?.click()}
+        disabled={busy || locked}
+        style={{ padding: '7px 10px', background: 'transparent', border: '1px dashed rgba(212, 165, 116, 0.45)', color: '#d4a574', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.8px', fontWeight: 600, opacity: locked ? 0.4 : 1 }}
+      >{busy ? 'UPLOADING…' : '📸 ADD EVIDENCE'}</button>
+      {list.map(([key, ph]) => (
+        <img key={key} src={ph.d} alt="evidence" onClick={() => setOpen(key)} style={{ width: '38px', height: '38px', objectFit: 'cover', borderRadius: '8px', border: '1px solid rgba(212, 165, 116, 0.4)' }} />
+      ))}
+      {open && (() => {
+        const ph = EXTRAS.photos?.[round.id]?.[holeIdx]?.[open];
+        if (!ph) return null;
+        return (
+          <div onClick={() => setOpen(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', zIndex: 1000, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+            <img src={ph.d} alt="evidence" style={{ maxWidth: '100%', maxHeight: '78vh', borderRadius: '12px' }} />
+            <div style={{ fontSize: '11px', opacity: 0.7, marginTop: '10px' }}>{round.name} · hole {holeIdx + 1} · {new Date(ph.ts).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</div>
+            {!locked && <button onClick={(e) => { e.stopPropagation(); remove(open); }} style={{ marginTop: '12px', padding: '8px 14px', background: 'transparent', border: '1px solid rgba(196, 75, 75, 0.6)', color: '#c44b4b', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.8px' }}>DELETE PHOTO</button>}
+          </div>
+        );
+      })()}
+    </div>
+  );
+}
+
+// ---------- round money (for the recap) ----------
+function roundMoney(round, scores, snakes, ctp, sideBets) {
+  const r = computeRoundResults(round, scores, snakes, ctp);
+  const money = zeroMap();
+  const add = (list) => list.forEach(({ from, to, amount }) => {
+    if (money[from] != null) money[from] -= amount;
+    if (money[to] != null) money[to] += amount;
+  });
+  add(r.strokeDebts); add(r.matchDetails); add(r.snakeDebts); add(r.ctpDebts);
+  add(computeOUDebts(round, scores)); add(computeGatorDebts(round, scores));
+  Object.values(sideBets?.[round.id] || {}).forEach((bets) => (Array.isArray(bets) ? bets : Object.values(bets || {})).forEach((bet) => {
+    if (!bet?.winner || !PLAYERS.includes(bet.winner)) return;
+    if ((bet.type || '1v1') === 'everyone') {
+      (bet.players || PLAYERS).filter((p) => PLAYERS.includes(p) && p !== bet.winner).forEach((l) => add([{ from: l, to: bet.winner, amount: bet.amount }]));
+    } else {
+      const loser = bet.winner === bet.player1 ? bet.player2 : bet.player1;
+      if (PLAYERS.includes(loser)) add([{ from: loser, to: bet.winner, amount: bet.amount }]);
+    }
+  }));
+  return { r, money };
+}
+
+// ---------- shareable recap card ----------
+function wrapText(ctx, text, maxW) {
+  const words = text.split(' ');
+  const lines = [];
+  let line = '';
+  words.forEach((w) => {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  });
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function makeRecapImage(round, scores, snakes, ctp, sideBets) {
+  const { r, money } = roundMoney(round, scores, snakes, ctp, sideBets);
+  const rs = scores[round.id] || {};
+  const W = 1080, H = 1350;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  try {
+    await Promise.all(['700 64px Fraunces', '600 30px Inter', '700 30px Inter', 'italic 500 34px Fraunces'].map((f) => document.fonts.load(f)));
+  } catch (e) { /* fall back to system fonts */ }
+  const SERIF = '"Fraunces", Georgia, serif';
+  const SANS = 'Inter, -apple-system, sans-serif';
+  const bg = x.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#14361d'); bg.addColorStop(1, '#06140a');
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(212,165,116,0.55)'; x.lineWidth = 4; x.strokeRect(28, 28, W - 56, H - 56);
+
+  let y = 60;
+  if (TRIP.logo) {
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = TRIP.logo; });
+      const s = 250;
+      x.drawImage(img, (W - s) / 2, y, s, s * (img.height / img.width));
+      y += s * (img.height / img.width) + 20;
+    } catch (e) { y += 20; }
+  }
+  x.textAlign = 'center';
+  x.fillStyle = '#d4a574'; x.font = `700 24px ${SANS}`;
+  x.fillText(`ROUND RECAP · ${round.day.toUpperCase()}`, W / 2, y + 10); y += 70;
+  x.fillStyle = '#f4ead5'; x.font = `700 68px ${SERIF}`;
+  x.fillText(round.name, W / 2, y); y += 50;
+
+  // Table: player, gross, net, match pts, money
+  const order = [...PLAYERS].sort((a, b) => money[b] - money[a]);
+  const cols = [110, 520, 660, 800, 970];
+  x.font = `700 20px ${SANS}`; x.fillStyle = 'rgba(244,234,213,0.55)';
+  ['PLAYER', 'GROSS', 'NET', 'MATCH', '$'].forEach((h, i) => { x.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center'; x.fillText(h, cols[i], y); });
+  y += 18;
+  order.forEach((p, i) => {
+    y += 62;
+    if (i === 0) { x.fillStyle = 'rgba(212,165,116,0.14)'; x.fillRect(80, y - 44, W - 160, 60); }
+    x.textAlign = 'left'; x.fillStyle = '#f4ead5'; x.font = `600 34px ${SANS}`;
+    x.fillText((i === 0 ? '👑 ' : '') + lbName(p), cols[0], y);
+    x.textAlign = 'center'; x.font = `600 32px ${SANS}`;
+    x.fillText(String(r.grossStrokes[p] ?? '—'), cols[1], y);
+    x.fillText(String(r.netStrokes[p] ?? '—'), cols[2], y);
+    const mp = r.matchPoints[p] || 0;
+    x.fillText((mp > 0 ? '+' : '') + mp, cols[3], y);
+    x.textAlign = 'right'; x.font = `700 34px ${SANS}`;
+    x.fillStyle = money[p] > 0 ? '#8fc06e' : money[p] < 0 ? '#e07070' : '#f4ead5';
+    x.fillText(fmtMoney(money[p]), cols[4], y);
+  });
+  y += 70;
+
+  // Highlights
+  const lines = [];
+  if (r.nassau) {
+    const seg = r.nassau.segments.map((s) => `${s.label.replace(' 9', '')}: ${s.complete ? (s.winners.length === PLAYERS.length ? 'push' : s.winners.map(lbName).join(' & ')) : '—'}`);
+    lines.push(['🏆', 'NASSAU  ' + seg.join('  ·  ')]);
+  }
+  let best = null, worst = null, birdies = 0;
+  for (let h = 0; h < round.holes; h++) {
+    PLAYERS.forEach((p) => {
+      const g = parseInt(rs[h]?.[p], 10);
+      if (isNaN(g)) return;
+      const d = g - (round.pars[h] || 4);
+      if (d < 0) birdies++;
+      if (!best || d < best.d) best = { p, d, g, h };
+      if (!worst || d > worst.d) worst = { p, d, g, h };
+    });
+  }
+  if (best && best.d < 0) lines.push(['🐦', `${birdies} birdie${birdies === 1 ? '' : 's'} · best: ${lbName(best.p)} made ${best.g} on #${best.h + 1}`]);
+  if (worst && worst.d >= 2) lines.push(['💥', `Blow-up: ${lbName(worst.p)} made ${worst.g} on #${worst.h + 1}`]);
+  const snakeTotal = r.snakePayment?.totalSnakes || 0;
+  if (snakeTotal) lines.push(['🐍', `${snakeTotal} snake${snakeTotal === 1 ? '' : 's'}${r.snakePayment.losers?.length ? ` · ${r.snakePayment.losers.map(lbName).join(' & ')} holding it` : ''}`]);
+  const gn = EXTRAS.gators?.[round.id]?.n;
+  if (gn) lines.push(['🐊', `${gn} gator${gn === 1 ? '' : 's'} spotted`]);
+  if (TRIP.pledge) {
+    const t = pledgeTally().byRound[round.id];
+    const gr = t ? pledgeGrade(t.pass, t.fail) : null;
+    const v = roundVerdict(round.id);
+    const verdict = v.verdict === 'pass' ? ` · survived the vote ${v.pass}–${v.ball}` : v.verdict === 'blackball' ? ` · BLACKBALLED ${v.ball}–${v.pass}` : '';
+    lines.push(['🎓', `${lbName(TRIP.pledge)} report card: ${gr && gr.pct != null ? `${gr.letter} (${gr.pct}%)` : 'ungraded'}${verdict}`]);
+  }
+  x.textAlign = 'left';
+  lines.forEach(([icon, text]) => {
+    x.font = `500 30px ${SANS}`; x.fillStyle = '#f4ead5';
+    x.fillText(icon, 100, y);
+    const w = wrapText(x, text, W - 260);
+    w.slice(0, 2).forEach((ln, i) => x.fillText(ln, 150, y + i * 38));
+    y += 38 * Math.min(2, w.length) + 18;
+  });
+
+  // Quote of the day
+  const qp = TRIP.pledge || PLAYERS[0];
+  const quote = seededPick(quotesFor(qp), round.id + (scores[round.id] ? Object.keys(scores[round.id]).length : 0));
+  if (quote) {
+    y = Math.max(y + 20, H - 230);
+    x.textAlign = 'center'; x.fillStyle = '#d4a574'; x.font = `italic 500 34px ${SERIF}`;
+    const ql = wrapText(x, `“${quote}”`, W - 220).slice(0, 2);
+    ql.forEach((ln, i) => x.fillText(ln, W / 2, y + i * 44));
+    x.font = `600 22px ${SANS}`; x.fillStyle = 'rgba(244,234,213,0.6)';
+    x.fillText(`— ${lbName(qp)}`, W / 2, y + ql.length * 44 + 8);
+  }
+  x.textAlign = 'center'; x.font = `600 20px ${SANS}`; x.fillStyle = 'rgba(244,234,213,0.4)';
+  x.fillText(TRIP.title.toUpperCase(), W / 2, H - 56);
+  return new Promise((res) => c.toBlob(res, 'image/png'));
+}
+
+function RecapButton({ round, scores, snakes, ctp, sideBets }) {
+  const [img, setImg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (!roundFinished(round, scores)) return null;
+  const build = async () => {
+    setBusy(true);
+    try {
+      const blob = await makeRecapImage(round, scores, snakes, ctp, sideBets);
+      setImg({ blob, url: URL.createObjectURL(blob) });
+    } finally { setBusy(false); }
+  };
+  const fileName = `herbtown-${round.id}.png`;
+  const share = async () => {
+    const file = new File([img.blob], fileName, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: `${round.name} recap` }); } catch (e) { /* cancelled */ }
+    } else {
+      const a = document.createElement('a'); a.href = img.url; a.download = fileName; a.click();
+    }
+  };
+  return (
+    <>
+      <button
+        onClick={build}
+        disabled={busy}
+        style={{ width: '100%', marginTop: '14px', padding: '14px', background: 'linear-gradient(90deg, #d4a574, #c090d0)', border: 'none', color: '#0a1f0f', borderRadius: '14px', fontSize: '11px', letterSpacing: '1.2px', fontWeight: 700 }}
+      >{busy ? 'BUILDING RECAP…' : '📤 SHARE ROUND RECAP'}</button>
+      {img && (
+        <div onClick={() => setImg(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', zIndex: 1000, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px', gap: '12px' }}>
+          <img src={img.url} alt="Round recap" style={{ maxWidth: '100%', maxHeight: '74vh', borderRadius: '10px' }} onClick={(e) => e.stopPropagation()} />
+          <div style={{ display: 'flex', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
+            <button onClick={share} style={{ ...pillBtn(true), padding: '12px 18px', fontSize: '11px' }}>SEND TO THE GROUP CHAT</button>
+            <button onClick={() => setImg(null)} style={{ ...pillBtn(false), padding: '12px 18px', fontSize: '11px' }}>CLOSE</button>
+          </div>
+          <div style={{ fontSize: '10px', opacity: 0.5 }}>Or press and hold the image to save it</div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ---------- odds board ----------
+function gauss() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+const toMoneyline = (pct) => {
+  const p = Math.min(99, Math.max(1, pct));
+  const ml = p >= 50 ? -(p / (100 - p)) * 100 : ((100 - p) / p) * 100;
+  const r = Math.round(ml / 5) * 5;
+  return r > 0 ? '+' + r : String(r);
+};
+function pledgeSurvival() {
+  if (!TRIP.pledge) return null;
+  const st = pledgeStatus();
+  if (st.status === 'passed') return 100;
+  if (st.status === 'failed') return 0;
+  const remaining = ROUNDS.length - st.decided;
+  const need = st.need - st.passed;
+  const p = (st.passed + 1) / (st.decided + 2);
+  const choose = (n, k) => { let v = 1; for (let i = 1; i <= k; i++) v = (v * (n - k + i)) / i; return v; };
+  let prob = 0;
+  for (let k = Math.max(0, need); k <= remaining; k++) prob += choose(remaining, k) * p ** k * (1 - p) ** (remaining - k);
+  return Math.round(prob * 100);
+}
+function simulateTripOdds(scores, snakes, ctp, sideBets, predictions, sims = 200) {
+  // Each player's expected strokes over par on a hole: base + course strokes, nudged by how they're actually playing
+  const base = 0.55;
+  const resid = {}, count = {};
+  PLAYERS.forEach((p) => { resid[p] = 0; count[p] = 0; });
+  ROUNDS.forEach((round) => {
+    for (let h = 0; h < round.holes; h++) PLAYERS.forEach((p) => {
+      const g = parseInt(scores[round.id]?.[h]?.[p], 10);
+      if (isNaN(g)) return;
+      const par = round.pars[h] || 4;
+      resid[p] += capAtTripleBogey(g, par) - par - (base + (round.strokes?.[p] || 0) / 18);
+      count[p] += 1;
+    });
+  });
+  const skill = Object.fromEntries(PLAYERS.map((p) => [p, resid[p] / (count[p] + 36)]));
+  const allLocks = Object.fromEntries(ROUNDS.map((r) => [r.id, true]));
+  const wins = zeroMap(), sum = zeroMap();
+  for (let s = 0; s < sims; s++) {
+    const sim = {};
+    ROUNDS.forEach((round) => {
+      const rs = scores[round.id] || {};
+      const out = {};
+      const form = Object.fromEntries(PLAYERS.map((p) => [p, gauss() * 0.15])); // good day / bad day
+      for (let h = 0; h < round.holes; h++) {
+        const hs = { ...(rs[h] || {}) };
+        PLAYERS.forEach((p) => {
+          if (hs[p] != null && hs[p] !== '') return;
+          const hi = round.handicapIndex?.[h] || 9;
+          const mean = base + (round.strokes?.[p] || 0) / 18 + skill[p] + form[p] + ((9.5 - hi) / 9.5) * 0.25;
+          hs[p] = String((round.pars[h] || 4) + Math.max(-2, Math.round(mean + gauss() * 1.1)));
+        });
+        out[h] = hs;
+      }
+      sim[round.id] = out;
+    });
+    const { totals } = computeTripTotals(sim, snakes, ctp, sideBets, allLocks, predictions);
+    const top = Math.max(...PLAYERS.map((p) => totals[p].total));
+    const leaders = PLAYERS.filter((p) => totals[p].total === top);
+    leaders.forEach((p) => { wins[p] += 1 / leaders.length; });
+    PLAYERS.forEach((p) => { sum[p] += totals[p].total; });
+  }
+  return PLAYERS.map((p) => ({ p, pct: Math.round((wins[p] / sims) * 100), proj: Math.round(sum[p] / sims) })).sort((a, b) => b.pct - a.pct);
+}
+
+function OddsBoard({ scores, snakes, ctp, sideBets, predictions }) {
+  const [odds, setOdds] = useState(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try { setOdds(simulateTripOdds(scores, snakes, ctp, sideBets, predictions)); } catch (e) { console.error('odds', e); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [scores, snakes, ctp, sideBets, predictions, EXTRAS.ou, EXTRAS.gators, EXTRAS.calcutta]);
+  const pledge = pledgeSurvival();
+  const anyScores = ROUNDS.some((r) => Object.keys(scores[r.id] || {}).length > 0);
+  return (
+    <div style={cardStyle()}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
+        <span style={cardTitle()}>📊 THE ODDS BOARD</span>
+        <span style={{ fontSize: '9px', opacity: 0.5 }}>{anyScores ? 'updates every hole' : 'opening lines'}</span>
+      </div>
+      <div style={{ fontSize: '9px', letterSpacing: '0.8px', opacity: 0.55, marginBottom: '4px' }}>TO WIN THE MOST MONEY</div>
+      {!odds && <div style={{ fontSize: '11px', opacity: 0.6 }}>Running the numbers…</div>}
+      {odds && odds.map(({ p, pct, proj }) => (
+        <div key={p} style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 48px 52px', gap: '8px', alignItems: 'center', padding: '4px 0' }}>
+          <span style={{ fontSize: '12px' }}>{lbName(p)}</span>
+          <span style={{ height: '6px', background: 'rgba(0,0,0,0.3)', borderRadius: '3px', overflow: 'hidden' }}>
+            <span style={{ display: 'block', height: '100%', width: `${pct}%`, background: '#d4a574' }}></span>
+          </span>
+          <span style={{ fontSize: '12px', fontWeight: 700, textAlign: 'right' }}>{pct >= 100 ? '>99' : pct <= 0 ? '<1' : pct}%</span>
+          <span style={{ fontSize: '10px', opacity: 0.6, textAlign: 'right' }}>{toMoneyline(pct)}</span>
+        </div>
+      ))}
+      {odds && <div style={{ fontSize: '9px', opacity: 0.5, marginTop: '4px' }}>Projected finish: {odds.map((o) => `${lbName(o.p)} ${fmtMoney(o.proj)}`).join(' · ')}</div>}
+      {pledge != null && (
+        <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px solid rgba(212, 165, 116, 0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span style={{ fontSize: '12px' }}>🎓 {lbName(TRIP.pledge)} makes Herbtown</span>
+          <span style={{ fontSize: '14px', fontWeight: 700, color: pledge >= 50 ? '#8fc06e' : '#e07070' }}>{pledge}% <span style={{ fontSize: '10px', opacity: 0.7, fontWeight: 400 }}>{pledge > 0 && pledge < 100 ? toMoneyline(pledge) : ''}</span></span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- calcutta auction ----------
+const calcuttaCfg = () => TRIP.calcutta || null;
+const getMe = () => (typeof localStorage !== 'undefined' && localStorage.getItem('herbtown-me')) || '';
+// Who gets paid out of the pot, ranked by trip money. Ties split the places they cover.
+function calcuttaResult(totalsByPlayer) {
+  const cfg = calcuttaCfg();
+  const lots = EXTRAS.calcutta?.lots || {};
+  const pot = Object.values(lots).reduce((s, l) => s + (l?.amount || 0), 0);
+  const paid = zeroMap(), won = zeroMap();
+  Object.values(lots).forEach((l) => { if (l?.owner && paid[l.owner] != null) paid[l.owner] += l.amount || 0; });
+  // Only golfers someone bought are in the running, so the whole pot always gets paid out
+  const order = PLAYERS.filter((p) => lots[p]?.owner).sort((a, b) => totalsByPlayer[b] - totalsByPlayer[a]);
+  const shares = cfg?.payouts || [];
+  const playerShare = zeroMap();
+  let i = 0;
+  while (i < order.length) {
+    let j = i;
+    while (j + 1 < order.length && totalsByPlayer[order[j + 1]] === totalsByPlayer[order[i]]) j++;
+    const pool = shares.slice(i, j + 1).reduce((s, v) => s + v, 0);
+    for (let k = i; k <= j; k++) playerShare[order[k]] = pool / (j - i + 1);
+    i = j + 1;
+  }
+  PLAYERS.forEach((p) => {
+    const owner = lots[p]?.owner;
+    if (owner && won[owner] != null) won[owner] += pot * playerShare[p];
+  });
+  const net = Object.fromEntries(PLAYERS.map((p) => [p, won[p] - paid[p]]));
+  return { pot, paid, won, net, order, playerShare, lots };
+}
+// Turn calcutta nets into who-pays-whom
+function calcuttaDebts(net) {
+  const payers = PLAYERS.filter((p) => net[p] < -0.005);
+  const getters = PLAYERS.filter((p) => net[p] > 0.005);
+  const gain = getters.reduce((s, p) => s + net[p], 0);
+  const debts = [];
+  payers.forEach((from) => getters.forEach((to) => debts.push({ from, to, amount: (-net[from] * net[to]) / gain })));
+  return debts;
+}
+
+function CalcuttaCard({ scores, snakes, ctp, sideBets, locks, predictions }) {
+  const cfg = calcuttaCfg();
+  const [me, setMe] = useState(getMe());
+  const [open, setOpen] = useState(!tripStarted());
+  const data = EXTRAS.calcutta || {};
+  const lots = data.lots || {};
+  const closed = !!data.closed || tripStarted();
+  const { totals } = computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions);
+  const base = Object.fromEntries(PLAYERS.map((p) => [p, totals[p].total - (totals[p].calcutta || 0)]));
+  const res = calcuttaResult(base);
+  const bid = (p) => {
+    if (closed) return;
+    if (!me) { alert('Pick who you are first ("Bidding as").'); return; }
+    const amount = (lots[p]?.amount || 0) + cfg.increment;
+    if (lots[p]?.owner === me) { alert(`You already have the high bid on ${lbName(p)}.`); return; }
+    if (!confirm(`${lbName(me)}: bid $${amount} on ${lbName(p)}?`)) return;
+    EXTRAS.patch('calcutta', ['lots', p], { owner: me, amount, ts: Date.now() });
+    SFX.play('cash');
+  };
+  const clearLot = (p) => {
+    if (closed || !lots[p]) return;
+    if (confirm(`Clear the bid on ${lbName(p)}?`)) EXTRAS.patch('calcutta', ['lots', p], null);
+  };
+  const close = () => { if (confirm('Close the auction? No more bids after this.')) EXTRAS.patch('calcutta', ['closed'], true); };
+  const pctLabel = (cfg.payouts || []).map((v, i) => `${['1st', '2nd', '3rd', '4th'][i]} ${Math.round(v * 100)}%`).join(' · ');
+  return (
+    <div style={cardStyle('rgba(201, 162, 39, 0.5)')}>
+      <button onClick={() => setOpen(!open)} style={{ width: '100%', background: 'transparent', border: 'none', color: '#f4ead5', padding: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={cardTitle('#e0c060')}>💰 THE CALCUTTA</span>
+        <span style={{ fontSize: '11px', opacity: 0.75 }}>Pot ${res.pot} {open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div style={{ marginTop: '10px' }}>
+          <div style={{ fontSize: '10px', opacity: 0.65, lineHeight: 1.5, marginBottom: '10px' }}>
+            Buy a golfer before the first tee. The pot pays the owners of the top money finishers: {pctLabel}. {closed ? 'Auction closed.' : `Bids go up $${cfg.increment} a tap.`}
+          </div>
+          {!closed && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '10px', opacity: 0.6 }}>BIDDING AS</span>
+              {PLAYERS.map((p) => (
+                <button key={p} onClick={() => { localStorage.setItem('herbtown-me', p); setMe(p); }} style={{ ...pillBtn(me === p, '#e0c060'), padding: '5px 8px' }}>{lbName(p)}</button>
+              ))}
+            </div>
+          )}
+          {PLAYERS.map((p) => {
+            const lot = lots[p];
+            const share = res.playerShare[p] * res.pot;
+            return (
+              <div key={p} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '13px' }}>{lbName(p)}</div>
+                  <div style={{ fontSize: '10px', opacity: 0.6 }} onClick={() => clearLot(p)}>
+                    {lot ? `$${lot.amount} · owned by ${lbName(lot.owner)}` : 'No bids yet'}
+                    {lot && share > 0 ? ` · pays $${Math.round(share)} if it ended now` : ''}
+                  </div>
+                </div>
+                {!closed && <button onClick={() => bid(p)} style={{ ...pillBtn(false, '#e0c060') }}>BID ${(lot?.amount || 0) + cfg.increment}</button>}
+              </div>
+            );
+          })}
+          {res.pot > 0 && (
+            <div style={{ fontSize: '10px', opacity: 0.7, marginTop: '8px' }}>
+              If the trip ended now: {PLAYERS.filter((p) => Math.abs(res.net[p]) > 0.5).map((p) => `${lbName(p)} ${fmtMoney(res.net[p])}`).join(' · ') || 'everyone breaks even'}
+            </div>
+          )}
+          <div style={{ fontSize: '9px', opacity: 0.5, marginTop: '6px' }}>Calcutta money goes into the ledger once every round is locked. Tap a bid line to clear it.</div>
+          {!closed && Object.keys(lots).length > 0 && (
+            <button onClick={close} style={{ marginTop: '10px', ...pillBtn(false, '#e0c060'), width: '100%', padding: '10px' }}>🔨 CLOSE THE AUCTION</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- add a quote (open until the trip starts) ----------
+function QuoteBox() {
+  const [open, setOpen] = useState(false);
+  const [who, setWho] = useState(TRIP.pledge || PLAYERS[0]);
+  const [text, setText] = useState('');
+  if (tripStarted()) return null;
+  const added = Object.entries(EXTRAS.quotes?.[who] || {}).sort((a, b) => Number(b[0]) - Number(a[0]));
+  const total = Object.values(EXTRAS.quotes || {}).reduce((s, q) => s + Object.keys(q || {}).length, 0);
+  const save = () => {
+    const t = text.trim().replace(/^["“]|["”]$/g, '');
+    if (!t) return;
+    EXTRAS.patch('quotes', [who, Date.now()], { text: t, ts: Date.now() });
+    setText('');
+  };
+  return (
+    <div style={cardStyle('rgba(192, 144, 208, 0.45)')}>
+      <button onClick={() => setOpen(!open)} style={{ width: '100%', background: 'transparent', border: 'none', color: '#f4ead5', padding: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span style={cardTitle('#c090d0')}>💬 ADD A QUOTE</span>
+        <span style={{ fontSize: '10px', opacity: 0.6 }}>{total ? `${total} added · ` : ''}open until {TRIP.dates.split('–')[0]} {open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div style={{ marginTop: '10px' }}>
+          <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '8px' }}>
+            {PLAYERS.map((p) => <button key={p} onClick={() => setWho(p)} style={{ ...pillBtn(who === p, '#c090d0'), padding: '5px 9px' }}>{lbName(p)}</button>)}
+          </div>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={`Something ${lbName(who)} actually said…`}
+            rows={2}
+            style={{ width: '100%', padding: '10px', background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(192, 144, 208, 0.4)', color: '#f4ead5', fontSize: '13px', resize: 'none' }}
+          />
+          <button onClick={save} disabled={!text.trim()} style={{ ...pillBtn(true, '#c090d0'), width: '100%', padding: '10px', marginTop: '6px', opacity: text.trim() ? 1 : 0.4 }}>ADD TO {lbName(who).toUpperCase()}'S QUOTES</button>
+          {added.length > 0 && (
+            <div style={{ marginTop: '10px' }}>
+              {added.map(([k, q]) => (
+                <div key={k} style={{ display: 'flex', gap: '8px', alignItems: 'baseline', fontSize: '11px', padding: '4px 0', opacity: 0.85 }}>
+                  <span style={{ flex: 1, fontStyle: 'italic' }}>"{q.text}"</span>
+                  <button onClick={() => confirm('Delete this quote?') && EXTRAS.patch('quotes', [who, k], null)} style={{ background: 'transparent', border: 'none', color: 'rgba(196, 75, 75, 0.8)', fontSize: '12px' }}>×</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div style={{ fontSize: '9px', opacity: 0.5, marginTop: '6px' }}>New quotes show up on stickers, awards and round recaps. Built-in quotes stay as they are.</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- hall of fame ----------
+const HOF_KEYS = ['scores', 'snakes', 'ctp', 'sideBets', 'locks', 'predictions', 'ou', 'swings', 'gators', 'pledge', 'calcutta'];
+function computeHallOfFame(trips, data) {
+  const names = {};
+  trips.forEach((t) => Object.assign(names, t.leaderboardNames || {}));
+  const nm = (p) => names[p] || p;
+  const life = {};
+  const champs = [];
+  const rec = {};
+  const better = (key, cand, lower) => { if (!rec[key] || (lower ? cand.v < rec[key].v : cand.v > rec[key].v)) rec[key] = cand; };
+  trips.forEach((t) => {
+    const d = data[t.id];
+    if (!d || Object.keys(d.scores || {}).length === 0) return;
+    activateTrip(t);
+    EXTRAS = { ...EXTRAS, ou: d.ou, swings: d.swings, gators: d.gators, pledge: d.pledge, locks: d.locks, calcutta: d.calcutta, photos: {}, quotes: {} };
+    const { totals } = computeTripTotals(d.scores, d.snakes, d.ctp, d.sideBets, d.locks, d.predictions);
+    const complete = ROUNDS.every((r) => !!d.locks?.[r.id]);
+    PLAYERS.forEach((p) => {
+      const L = (life[p] = life[p] || { money: 0, trips: 0, rounds: 0, snakes: 0, birdies: 0, eagles: 0, holes: 0, ctp: 0 });
+      L.money += totals[p].total;
+      L.trips += 1;
+    });
+    const top = Math.max(...PLAYERS.map((p) => totals[p].total));
+    champs.push({ trip: t, winners: PLAYERS.filter((p) => totals[p].total === top), amount: top, complete });
+    ROUNDS.forEach((round) => {
+      const rs = d.scores?.[round.id] || {};
+      const res = computeRoundResults(round, d.scores, d.snakes, d.ctp);
+      const full = getRoundProgress(round, d.scores) === round.holes;
+      const where = `${round.name} · ${t.name}`;
+      PLAYERS.forEach((p) => {
+        const L = life[p];
+        if (full) L.rounds += 1;
+        const sn = res.snakesByPlayer?.[p]?.count || 0;
+        L.snakes += sn;
+        L.ctp += res.ctpCounts?.[p] || 0;
+        if (sn) better('snakes', { p, v: sn, where }, false);
+        for (let h = 0; h < round.holes; h++) {
+          const g = parseInt(rs[h]?.[p], 10);
+          if (isNaN(g)) continue;
+          const diff = g - (round.pars[h] || 4);
+          L.holes += 1;
+          if (diff === -1) L.birdies += 1;
+          if (diff <= -2) L.eagles += 1;
+          better('worstHole', { p, v: diff, where: `#${h + 1} · ${where}`, g }, false);
+        }
+        if (full && round.type === 'standard' && round.holes === 18) {
+          better('bestGross', { p, v: res.grossStrokes[p], where }, true);
+          better('bestNet', { p, v: res.netStrokes[p], where }, true);
+        }
+      });
+    });
+    if (t.swingTimer) {
+      Object.entries(d.swings || {}).forEach(([rid, times]) => Object.values(times || {}).forEach((s) => {
+        const round = ROUNDS.find((r) => r.id === rid);
+        better('slowSwing', { p: t.swingTimer.player, v: s.secs, where: `#${s.hole} · ${round?.name || ''}` }, false);
+      }));
+    }
+    const gTotal = Object.values(d.gators || {}).reduce((s, g) => s + (g?.n || 0), 0);
+    if (gTotal) better('gators', { p: null, v: gTotal, where: t.name }, false);
+  });
+  return { life, champs, rec, nm };
+}
+
+function HallOfFameView({ setView, trip }) {
+  const trips = TRIPS.filter((t) => t.status !== 'upcoming');
+  const [data, setData] = useState({});
+  useEffect(() => {
+    const unsubs = [];
+    trips.forEach((t) => HOF_KEYS.forEach((k) => {
+      unsubs.push(subscribe(t.dbPrefix ? `${t.dbPrefix}/${k}` : k, (v) => setData((d) => ({ ...d, [t.id]: { ...(d[t.id] || {}), [k]: v || {} } }))));
+    }));
+    return () => unsubs.forEach((u) => u());
+  }, []);
+  const ready = trips.every((t) => HOF_KEYS.every((k) => data[t.id]?.[k] !== undefined));
+  let hof = null;
+  if (ready) {
+    const saved = EXTRAS;
+    try { hof = computeHallOfFame(trips, data); } finally { activateTrip(trip); EXTRAS = saved; }
+  }
+  const back = (
+    <button onClick={() => setView('home')} style={{ padding: '7px 10px', background: 'transparent', border: '1px solid rgba(212, 165, 116, 0.3)', color: '#d4a574', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+      <ChevronLeft size={13} /> BACK
+    </button>
+  );
+  const recCard = (icon, label, r, fmt) => r && (
+    <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '10px' }}>
+      <div style={{ fontSize: '9px', letterSpacing: '0.8px', opacity: 0.6 }}>{icon} {label}</div>
+      <div style={{ fontSize: '18px', fontWeight: 700, color: '#d4a574', marginTop: '2px' }}>{fmt(r)}</div>
+      <div style={{ fontSize: '11px' }}>{r.p ? hof.nm(r.p) : ''}</div>
+      <div style={{ fontSize: '9px', opacity: 0.5 }}>{r.where}</div>
+    </div>
+  );
+  return (
+    <div className="fade-in safe-top" style={{ paddingLeft: '16px', paddingRight: '16px', paddingBottom: '80px', maxWidth: '500px', margin: '0 auto' }}>
+      {back}
+      <div style={{ textAlign: 'center', margin: '18px 0' }}>
+        <div style={{ fontSize: '10px', letterSpacing: '1.4px', color: '#d4a574' }}>EST. HERBTOWN</div>
+        <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '32px' }}>🏛 Hall of Fame</div>
+        <div style={{ fontSize: '11px', opacity: 0.6 }}>Every trip, every dollar, every snake</div>
+      </div>
+      {!hof && <div style={{ textAlign: 'center', opacity: 0.6, fontSize: '12px' }}>Pulling the archives…</div>}
+      {hof && (
+        <>
+          <div style={cardStyle()}>
+            <div style={{ ...cardTitle(), marginBottom: '8px' }}>🏆 CHAMPIONS</div>
+            {hof.champs.length === 0 && <div style={{ fontSize: '12px', opacity: 0.6 }}>No trips scored yet.</div>}
+            {hof.champs.map((c) => (
+              <div key={c.trip.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
+                <span style={{ fontSize: '12px' }}>{c.trip.name} <span style={{ opacity: 0.5, fontSize: '10px' }}>{c.trip.dates}</span></span>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#d4a574' }}>{c.winners.map(hof.nm).join(' & ')} {fmtMoney(c.amount)}{c.complete ? '' : ' · leading'}</span>
+              </div>
+            ))}
+          </div>
+          <div style={cardStyle()}>
+            <div style={{ ...cardTitle(), marginBottom: '8px' }}>💵 LIFETIME</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr repeat(5, 1fr)', gap: '4px', fontSize: '9px', opacity: 0.55, marginBottom: '4px' }}>
+              <div>PLAYER</div><div style={{ textAlign: 'center' }}>TRIPS</div><div style={{ textAlign: 'center' }}>RDS</div><div style={{ textAlign: 'center' }}>🐦</div><div style={{ textAlign: 'center' }}>🐍</div><div style={{ textAlign: 'right' }}>$</div>
+            </div>
+            {Object.entries(hof.life).sort((a, b) => b[1].money - a[1].money).map(([p, L]) => (
+              <div key={p} style={{ display: 'grid', gridTemplateColumns: '1.3fr repeat(5, 1fr)', gap: '4px', fontSize: '12px', padding: '5px 0', borderTop: '1px solid rgba(212, 165, 116, 0.12)' }}>
+                <div>{hof.nm(p)}</div>
+                <div style={{ textAlign: 'center' }}>{L.trips}</div>
+                <div style={{ textAlign: 'center' }}>{L.rounds}</div>
+                <div style={{ textAlign: 'center' }}>{L.birdies + L.eagles}</div>
+                <div style={{ textAlign: 'center' }}>{L.snakes}</div>
+                <div style={{ textAlign: 'right', fontWeight: 700, color: L.money >= 0 ? '#8fc06e' : '#e07070' }}>{fmtMoney(L.money)}</div>
+              </div>
+            ))}
+          </div>
+          <div style={cardStyle()}>
+            <div style={{ ...cardTitle(), marginBottom: '8px' }}>📜 RECORD BOOK</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              {recCard('⛳', 'LOW GROSS ROUND', hof.rec.bestGross, (r) => r.v)}
+              {recCard('🎯', 'LOW NET ROUND', hof.rec.bestNet, (r) => r.v)}
+              {recCard('💥', 'WORST HOLE', hof.rec.worstHole, (r) => `${r.g} (+${r.v})`)}
+              {recCard('🐍', 'MOST SNAKES, ONE ROUND', hof.rec.snakes, (r) => r.v)}
+              {recCard('⏱', 'SLOWEST SWING', hof.rec.slowSwing, (r) => `${r.v}s`)}
+              {recCard('🐊', 'MOST GATORS, ONE TRIP', hof.rec.gators, (r) => r.v)}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
