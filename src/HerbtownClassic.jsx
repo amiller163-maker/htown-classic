@@ -3266,8 +3266,8 @@ function buildFeed(scores, snakes, ctp, sideBets) {
     const gn = EXTRAS.gators?.[round.id]?.n || 0;
     if (gn) add(at(ri, 99, 0), '🐊', `${gn} gator${gn > 1 ? 's' : ''} spotted`, where);
     const bc = bragCfg();
-    if (bc) bragShots(round.id).forEach((x) => add(at(ri, (x.hole || 1) - 1, 5) + (x.ts % 97) / 100, x.yds >= bc.claim ? '🤯' : '📏',
-      x.yds >= bc.claim ? `${lbName(bc.player)}'s ${bc.club} actually went ${x.yds}` : x.yds === 0 ? `${lbName(bc.player)} chunked the ${bc.club}` : `${lbName(bc.player)}'s "${bc.claim}" ${bc.club}: ${x.yds} yds`, where));
+    if (bc) bragShots(round.id).forEach((x) => add(at(ri, (x.hole || 1) - 1, 5) + (x.ts % 97) / 100, bc.gifAt && x.yds >= bc.gifAt ? '🕺' : x.yds >= bc.claim ? '🤯' : '📏',
+      x.yds >= bc.claim ? `${lbName(bc.player)}'s ${bc.club} actually went ${x.yds}` : bc.gifAt && x.yds >= bc.gifAt ? `${lbName(bc.player)}'s ${bc.club} went ${x.yds}!! Get the boys up` : x.yds === 0 ? `${lbName(bc.player)} chunked the ${bc.club}` : `${lbName(bc.player)}'s "${bc.claim}" ${bc.club}: ${x.yds} yds`, where));
     if (TRIP.pledge) {
       const v = roundVerdict(round.id);
       if (v.verdict === 'pass') add(at(ri, 98, 0), '🗳', `${lbName(TRIP.pledge)} survived the vote (${v.pass}–${v.ball})`, where);
@@ -3961,9 +3961,10 @@ function BragCard({ round }) {
     EXTRAS.patch('brag', [round.id, Date.now()], { yds, hole });
     setOpen(false);
     const short = cfg.claim - yds;
-    if (yds >= cfg.claim) { SFX.play('birdie'); celebrate({ emoji: '🤯', title: `${yds} YARDS`, sub: `${lbName(cfg.player)}'s ${cfg.club} actually got there`, confetti: true, color: '#8fc06e' }); }
+    if (cfg.gif && yds >= cfg.gifAt) { SFX.play('birdie'); celebrate({ gif: cfg.gif, title: `${yds} YARDS`, sub: yds >= cfg.claim ? `${lbName(cfg.player)}'s ${cfg.club} actually got there` : `${lbName(cfg.player)}'s ${cfg.club} is ALIVE`, confetti: true, color: '#8fc06e', ms: 5000 }); }
+    else if (yds >= cfg.claim) { SFX.play('birdie'); celebrate({ emoji: '🤯', title: `${yds} YARDS`, sub: `${lbName(cfg.player)}'s ${cfg.club} actually got there`, confetti: true, color: '#8fc06e' }); }
     else { SFX.play('trombone'); celebrate({ emoji: '📏', title: yds === 0 ? 'CHUNKED IT' : `${yds} YARDS`, sub: `${short} short of ${cfg.claim}. ${bragVerdict(yds, cfg.claim)}`, color: '#e07070' }); }
-    pushNotify(`${round.id}-brag-${Date.now()}`, yds >= cfg.claim ? `🤯 ${lbName(cfg.player)}'s ${cfg.club}: ${yds} yds` : `📏 ${lbName(cfg.player)}'s "220" ${cfg.club}: ${yds} yds`, yds >= cfg.claim ? 'Somebody check the wind' : `${short} yards short of the brag · ${shortCourse(round)}`);
+    pushNotify(`${round.id}-brag-${Date.now()}`, cfg.gifAt && yds >= cfg.gifAt && yds < cfg.claim ? `🕺 ${lbName(cfg.player)}'s ${cfg.club}: ${yds} yds!!` : yds >= cfg.claim ? `🤯 ${lbName(cfg.player)}'s ${cfg.club}: ${yds} yds` : `📏 ${lbName(cfg.player)}'s "220" ${cfg.club}: ${yds} yds`, yds >= cfg.claim ? 'Somebody check the wind' : `${short} yards short of the brag · ${shortCourse(round)}`);
   };
   const yards = [0, 150, 160, 170, 180, 185, 190, 195, 200, 205, 210, 215, 220, 230];
   return (
@@ -4878,7 +4879,8 @@ function CelebrationLayer() {
       background: c.spotlight ? 'radial-gradient(circle at 50% 45%, rgba(255,240,200,0.25) 0, rgba(0,0,0,0.85) 45%)' : c.flash ? `radial-gradient(circle at 50% 45%, ${c.flash}99 0, rgba(0,0,0,0.88) 65%)` : 'rgba(0,0,0,0.55)', animation: 'celeIn 0.25s ease' }}>
       {c.confetti && <Confetti />}
       <div style={{ textAlign: 'center', animation: 'celePop 0.45s cubic-bezier(.2,1.6,.4,1)', position: 'relative' }}>
-        <div style={{ fontSize: '84px', lineHeight: 1 }}>{c.emoji}</div>
+        {c.gif ? <img src={c.gif} alt="" style={{ width: 'min(86vw, 420px)', borderRadius: '16px', boxShadow: '0 10px 40px rgba(0,0,0,0.6)', display: 'block', margin: '0 auto' }} />
+          : <div style={{ fontSize: '84px', lineHeight: 1 }}>{c.emoji}</div>}
         <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: '44px', fontWeight: 700, color: c.color, textShadow: '0 4px 20px rgba(0,0,0,0.6)', marginTop: '6px' }}>{c.title}</div>
         <div style={{ fontSize: '15px', marginTop: '4px', textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>{c.sub}</div>
       </div>
@@ -4902,11 +4904,11 @@ function LiveToasts({ scores, snakes, ctp, sideBets, ready }) {
       if (['🐦', '🦅', '🚨'].includes(fresh[0].icon)) SFX.play('birdie');
     }
   });
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4200); return () => clearTimeout(t); }, [toast?.id]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.icon === '🕺' ? 7000 : 4200); return () => clearTimeout(t); }, [toast?.id]);
   if (!toast) return null;
   return (
     <div onClick={() => setToast(null)} className="fade-in" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top) + 10px)', left: '12px', right: '12px', zIndex: 1250, maxWidth: '476px', margin: '0 auto', background: 'rgba(16, 41, 26, 0.97)', border: '1px solid #d4a574', borderRadius: '16px', padding: '12px 14px', display: 'flex', gap: '10px', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
-      <span style={{ fontSize: '24px' }}>{toast.icon}</span>
+      {toast.icon === '🕺' && bragCfg()?.gif ? <img src={bragCfg().gif} alt="" style={{ width: '96px', borderRadius: '10px' }} /> : <span style={{ fontSize: '24px' }}>{toast.icon}</span>}
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: '13px', fontWeight: 600 }}>{toast.text}</div>
         <div style={{ fontSize: '10px', opacity: 0.55 }}>{toast.where} · just now</div>
