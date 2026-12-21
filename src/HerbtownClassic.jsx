@@ -77,7 +77,7 @@ function VsDivider() {
 const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
 
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
-let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, awards: {}, patch: () => {} };
+let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, awards: {}, sideBets: {}, patch: () => {} };
 
 // ============= MARSH OVER/UNDER =============
 // Every hole, the other players can take the over or under on the pledge making double bogey
@@ -397,7 +397,7 @@ export default function HerbtownClassic() {
     await write(dbPath('photos'), null);
   };
 
-  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, awards, patch };
+  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, awards, sideBets, patch };
 
   if (loading) {
     return (
@@ -1431,6 +1431,7 @@ function computeTripTotals(scores, snakes, ctp, sideBets, locks, predictions) {
       bets.forEach((bet) => {
         if (!bet.winner) return;
         if (!PLAYERS.includes(bet.winner)) return;
+        if (isCostBet(bet)) return; // trip costs settle through the expenses, not golf money
         const betType = bet.type || '1v1';
         if (betType === 'everyone') {
           const players = (bet.players || PLAYERS).filter((p) => PLAYERS.includes(p));
@@ -3442,7 +3443,7 @@ function roundMoney(round, scores, snakes, ctp, sideBets) {
   add(r.strokeDebts); add(r.matchDetails); add(r.snakeDebts); add(r.ctpDebts);
   add(computeOUDebts(round, scores)); add(computeGatorDebts(round, scores));
   Object.values(sideBets?.[round.id] || {}).forEach((bets) => (Array.isArray(bets) ? bets : Object.values(bets || {})).forEach((bet) => {
-    if (!bet?.winner || !PLAYERS.includes(bet.winner)) return;
+    if (!bet?.winner || !PLAYERS.includes(bet.winner) || isCostBet(bet)) return;
     if ((bet.type || '1v1') === 'everyone') {
       (bet.players || PLAYERS).filter((p) => PLAYERS.includes(p) && p !== bet.winner).forEach((l) => add([{ from: l, to: bet.winner, amount: bet.amount }]));
     } else {
@@ -3893,7 +3894,18 @@ function QuoteBox() {
 // ---------- trip expenses (management fees) ----------
 // Hotels, meals, carts, caddies... whoever fronted it gets paid back by everyone it's split with.
 // Only the ledger's final settlement uses these; standings, odds and the Hall of Fame stay golf-only.
-const expenseList = () => Object.entries(EXTRAS.expenses || {}).map(([id, e]) => ({ id, ...e })).filter((e) => e && e.amount > 0).sort((a, b) => Number(a.id) - Number(b.id));
+const isCostBet = (bet) => !!bet && (bet.cost === true || (TRIP.costBets || []).includes(String(bet.id)));
+function costBetExpenses() {
+  const out = [];
+  Object.values(EXTRAS.sideBets || {}).forEach((holes) => Object.values(holes || {}).forEach((bets) => (Array.isArray(bets) ? bets : Object.values(bets || {})).forEach((bet) => {
+    if (!isCostBet(bet) || !PLAYERS.includes(bet.winner)) return;
+    const split = (bet.type || '1v1') === 'everyone' ? (bet.players || PLAYERS).filter((q) => PLAYERS.includes(q)) : [bet.player1, bet.player2].filter((q) => PLAYERS.includes(q));
+    // a bet of $A "won" by the payer = each other player owes $A, i.e. an expense of A x players, split evenly
+    out.push({ id: String(bet.id), desc: bet.comment || 'Trip cost', amount: bet.amount * split.length, paidBy: bet.winner, split });
+  })));
+  return out;
+}
+const expenseList = () => [...Object.entries(EXTRAS.expenses || {}).map(([id, e]) => ({ id, ...e })), ...costBetExpenses()].filter((e) => e && e.amount > 0).sort((a, b) => Number(a.id) - Number(b.id));
 function expenseSummary() {
   const paid = zeroMap(), share = zeroMap();
   const debts = [];
@@ -4011,6 +4023,9 @@ function ExpensesLedgerCard() {
           <span style={{ fontWeight: 700, color: sum.net[p] >= 0 ? '#8fc06e' : '#e07070' }}>{fmtMoney(sum.net[p])}</span>
         </div>
       ))}
+      {!TRIP.expenseManager && expenseList().map((e) => (
+        <div key={e.id} style={{ fontSize: '10px', opacity: 0.65, padding: '2px 0' }}>{e.desc} · ${Math.round(e.amount)} · paid by {lbName(e.paidBy)}</div>
+      ))}
       <div style={{ fontSize: '9px', opacity: 0.55, marginTop: '6px' }}>Included in the settlement below. Golf standings above don't include expenses.</div>
     </div>
   );
@@ -4063,7 +4078,7 @@ function computeHallOfFame(trips, data) {
     const d = data[t.id];
     if (!d || Object.keys(d.scores || {}).length === 0) return;
     activateTrip(t);
-    EXTRAS = { ...EXTRAS, ou: d.ou, swings: d.swings, gators: d.gators, pledge: d.pledge, locks: d.locks, calcutta: d.calcutta, photos: {}, quotes: {}, expenses: {} };
+    EXTRAS = { ...EXTRAS, ou: d.ou, swings: d.swings, gators: d.gators, pledge: d.pledge, locks: d.locks, calcutta: d.calcutta, photos: {}, quotes: {}, expenses: {}, sideBets: d.sideBets };
     const { totals } = computeTripTotals(d.scores, d.snakes, d.ctp, d.sideBets, d.locks, d.predictions);
     const complete = ROUNDS.every((r) => !!d.locks?.[r.id]);
     PLAYERS.forEach((p) => {

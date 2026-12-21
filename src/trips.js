@@ -182,6 +182,9 @@ export const TRIPS = [
     logo: '/herbtown_logo.png',
     dbPrefix: '', // original trip lives at the database root
     players: ['Frosty', 'Herby', 'Carlos'],
+    // Trip costs that were logged as side bets on Payne's #18 (hotel/green fees, Payne's green fees,
+    // rental car). They still settle in the ledger as expenses but don't count as golf money.
+    costBets: ['1777228496958', '1777228037921', '1777228610250'],
     rules: {
       matchFormat: '2v1', // solo vs team, solo rotates every 6 holes
       matchPointValue: 4,
