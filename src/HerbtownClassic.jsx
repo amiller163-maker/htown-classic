@@ -1626,6 +1626,15 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
         pushNotify(`${round.id}-${holeIdx}-duo`, `💋 ${d.players.map(lbName).join(' & ')} won #${holeIdx + 1}`, `Together. ${shortCourse(round)}`);
       }, !isNaN(g) && g < par && !(prev < par) ? 2400 : 0);
     }
+    const sh = shameFor(player);
+    if (sh && !isNaN(g) && g - par >= sh.overPar && !(prev - par >= sh.overPar)) {
+      lastLocalCelebration = Date.now() + 3000;
+      const over = g - par;
+      setTimeout(() => {
+        celebrate({ video: sh.video, title: over === 2 ? 'DOUBLE' : over === 3 ? 'TRIPLE' : `A${[8, 11, 18].includes(g) ? 'N' : ''} ${g}`, sub: `${lbName(player)} on #${holeIdx + 1}. Classic.`, color: '#e07070', ms: 6000 });
+        pushNotify(`${round.id}-${holeIdx}-${player}-shame`, `🙈 ${lbName(player)} made a${[8, 11, 18].includes(g) ? 'n' : ''} ${g} on #${holeIdx + 1}`, `${over === 2 ? 'Double' : over === 3 ? 'Triple' : 'Plus ' + over} · ${shortCourse(round)}`);
+      }, duoNow ? 6500 : sweeper ? 3400 : 0);
+    }
     if (!isNaN(g) && g < par && !(prev < par)) announce(g === 1 ? 'ace' : g <= par - 2 ? 'eagle' : 'birdie', player, holeIdx, round);
     patch('scores', [round.id, holeIdx, player], value);
   };
@@ -3254,6 +3263,7 @@ function buildFeed(scores, snakes, ctp, sideBets) {
         if (g === 1) add(at(ri, h, 9), '🚨', `ACE! ${lbName(p)} holed it on #${h + 1}`, where);
         else if (d <= -2) add(at(ri, h, 8), '🦅', `${lbName(p)} eagled #${h + 1}`, where);
         else if (d === -1) add(at(ri, h, 7), '🐦', `${lbName(p)} birdied #${h + 1}`, where);
+        else if (d >= 2 && shameFor(p) && d >= shameFor(p).overPar) add(at(ri, h, 3), '🙈', `${lbName(p)} made a${[8, 11, 18].includes(g) ? 'n' : ''} ${g} on #${h + 1}${d === 2 ? ' (double)' : '. Brutal.'}`, where);
         else if (d >= 3 && !(picks._pickup && cfg && p === cfg.player)) add(at(ri, h, 3), '💥', `${lbName(p)} carded a${[8, 11, 18].includes(g) ? 'n' : ''} ${g} on #${h + 1}. Brutal.`, where);
       });
       const sn = snakes[round.id]?.[h];
@@ -3299,7 +3309,7 @@ function buildFeed(scores, snakes, ctp, sideBets) {
     const gn = EXTRAS.gators?.[round.id]?.n || 0;
     if (gn) add(at(ri, 99, 0), '🐊', `${gn} gator${gn > 1 ? 's' : ''} spotted`, where);
     const bc = bragCfg();
-    if (bc) bragShots(round.id).forEach((x) => add(at(ri, (x.hole || 1) - 1, 5) + (x.ts % 97) / 100, bc.gifAt && x.yds >= bc.gifAt ? '🕺' : x.yds >= bc.claim ? '🤯' : '📏',
+    if (bc) bragShots(round.id).forEach((x) => add(at(ri, (x.hole || 1) - 1, 5) + (x.ts % 97) / 100, bc.gifAt && x.yds >= bc.gifAt ? '🕺' : x.yds >= bc.claim ? '🤯' : bc.shameUnder && x.yds < bc.shameUnder && shameFor(bc.player) ? '🙈' : '📏',
       x.yds >= bc.claim ? `${lbName(bc.player)}'s ${bc.club} actually went ${x.yds}` : bc.gifAt && x.yds >= bc.gifAt ? `${lbName(bc.player)}'s ${bc.club} went ${x.yds}!! Get the boys up` : x.yds === 0 ? `${lbName(bc.player)} chunked the ${bc.club}` : `${lbName(bc.player)}'s "${bc.claim}" ${bc.club}: ${x.yds} yds`, where));
     if (TRIP.pledge) {
       const v = roundVerdict(round.id);
@@ -3996,6 +4006,7 @@ function BragCard({ round }) {
     const short = cfg.claim - yds;
     if (cfg.gif && yds >= cfg.gifAt) { SFX.play('birdie'); celebrate({ gif: cfg.gif, title: `${yds} YARDS`, sub: yds >= cfg.claim ? `${lbName(cfg.player)}'s ${cfg.club} actually got there` : `${lbName(cfg.player)}'s ${cfg.club} is ALIVE`, confetti: true, color: '#8fc06e', ms: 5000 }); }
     else if (yds >= cfg.claim) { SFX.play('birdie'); celebrate({ emoji: '🤯', title: `${yds} YARDS`, sub: `${lbName(cfg.player)}'s ${cfg.club} actually got there`, confetti: true, color: '#8fc06e' }); }
+    else if (cfg.shameUnder && yds < cfg.shameUnder && shameFor(cfg.player)) { SFX.play('trombone'); celebrate({ video: shameFor(cfg.player).video, title: yds === 0 ? 'CHUNKED IT' : `${yds} YARDS`, sub: `${short} short of ${cfg.claim}. The ${cfg.club} strikes again.`, color: '#e07070', ms: 6000 }); }
     else { SFX.play('trombone'); celebrate({ emoji: '📏', title: yds === 0 ? 'CHUNKED IT' : `${yds} YARDS`, sub: `${short} short of ${cfg.claim}. ${bragVerdict(yds, cfg.claim)}`, color: '#e07070' }); }
     pushNotify(`${round.id}-brag-${Date.now()}`, cfg.gifAt && yds >= cfg.gifAt && yds < cfg.claim ? `🕺 ${lbName(cfg.player)}'s ${cfg.club}: ${yds} yds!!` : yds >= cfg.claim ? `🤯 ${lbName(cfg.player)}'s ${cfg.club}: ${yds} yds` : `📏 ${lbName(cfg.player)}'s "220" ${cfg.club}: ${yds} yds`, yds >= cfg.claim ? 'Somebody check the wind' : `${short} yards short of the brag · ${shortCourse(round)}`);
   };
@@ -4076,6 +4087,10 @@ function hypeSwept(round, h, hs) {
   const mine = hypePlayers().filter((q) => points[0].winners.includes(q));
   return mine.length ? mine[Math.floor(Math.random() * mine.length)] : null;
 }
+
+// ---------- shame clips: Herby's whiff plays when he messes up ----------
+const shameFor = (player) => (PLAYERS.includes(player) && TRIP.shame?.[player]) || null;
+const shamePlayers = () => Object.keys(TRIP.shame || {}).filter((q) => PLAYERS.includes(q));
 
 // ---------- the duo: Herby + Limp Dick win a hole together ----------
 const duoCfg = () => (TRIP.duo && TRIP.duo.players.every((q) => PLAYERS.includes(q)) ? TRIP.duo : null);
@@ -4986,11 +5001,11 @@ function LiveToasts({ scores, snakes, ctp, sideBets, ready }) {
       if (['🐦', '🦅', '🚨'].includes(fresh[0].icon)) SFX.play('birdie');
     }
   });
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), ['🕺', '💋'].includes(toast.icon) ? 7000 : 4200); return () => clearTimeout(t); }, [toast?.id]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), ['🕺', '💋', '🙈'].includes(toast.icon) ? 7000 : 4200); return () => clearTimeout(t); }, [toast?.id]);
   if (!toast) return null;
   return (
     <div onClick={() => setToast(null)} className="fade-in" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top) + 10px)', left: '12px', right: '12px', zIndex: 1250, maxWidth: '476px', margin: '0 auto', background: 'rgba(16, 41, 26, 0.97)', border: '1px solid #d4a574', borderRadius: '16px', padding: '12px 14px', display: 'flex', gap: '10px', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
-      {hypeCfg() && ['🐦', '🦅', '🚨', '📍', '🧹'].includes(toast.icon) && hypePlayers().some((q) => toast.text.includes(lbName(q))) ? <img src={hypePhotoFor(hypePlayers().find((q) => toast.text.includes(lbName(q))))} alt="" style={{ width: '54px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} /> : toast.icon === '💋' && duoCfg() ? <CelebrationVideo src={duoCfg().video} small /> : toast.icon === '🕺' && bragCfg()?.gif ? <img src={bragCfg().gif} alt="" style={{ width: '96px', borderRadius: '10px' }} /> : <span style={{ fontSize: '24px' }}>{toast.icon}</span>}
+      {toast.icon === '🙈' && shamePlayers().some((q) => toast.text.includes(lbName(q))) ? <CelebrationVideo src={TRIP.shame[shamePlayers().find((q) => toast.text.includes(lbName(q)))].video} small /> : hypeCfg() && ['🐦', '🦅', '🚨', '📍', '🧹'].includes(toast.icon) && hypePlayers().some((q) => toast.text.includes(lbName(q))) ? <img src={hypePhotoFor(hypePlayers().find((q) => toast.text.includes(lbName(q))))} alt="" style={{ width: '54px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} /> : toast.icon === '💋' && duoCfg() ? <CelebrationVideo src={duoCfg().video} small /> : toast.icon === '🕺' && bragCfg()?.gif ? <img src={bragCfg().gif} alt="" style={{ width: '96px', borderRadius: '10px' }} /> : <span style={{ fontSize: '24px' }}>{toast.icon}</span>}
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: '13px', fontWeight: 600 }}>{toast.text}</div>
         <div style={{ fontSize: '10px', opacity: 0.55 }}>{toast.where} · just now</div>
