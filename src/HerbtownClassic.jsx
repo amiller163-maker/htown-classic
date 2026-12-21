@@ -77,7 +77,7 @@ function VsDivider() {
 const lbName = (p) => TRIP.leaderboardNames?.[p] || p;
 
 // Trip extras (Marsh over/under picks, swing timer) — set by the main component each render
-let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, awards: {}, sideBets: {}, brag: {}, patch: () => {} };
+let EXTRAS = { ou: {}, swings: {}, ghin: {}, pledge: {}, locks: {}, gators: {}, photos: {}, calcutta: {}, quotes: {}, expenses: {}, awards: {}, sideBets: {}, brag: {}, ctpFeet: {}, patch: () => {} };
 
 // ============= MARSH OVER/UNDER =============
 // Every hole, the other players can take the over or under on the pledge making double bogey
@@ -308,6 +308,7 @@ export default function HerbtownClassic() {
   const [expenses, setExpenses] = useState({});
   const [awards, setAwards] = useState({});
   const [brag, setBrag] = useState({});
+  const [ctpFeet, setCtpFeet] = useState({});
   const [view, setView] = useState('home');
 
   // Database path for this trip (Big Cedar lives at the root, newer trips under trips/<id>)
@@ -317,7 +318,7 @@ export default function HerbtownClassic() {
     if (id === tripId) return;
     localStorage.setItem('herbtown-trip', id);
     setLoading(true);
-    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({}); setGators({}); setPhotos({}); setCalcutta({}); setQuotes({}); setExpenses({}); setAwards({}); setBrag({});
+    setScores({}); setSnakes({}); setCtp({}); setSideBets({}); setLocks({}); setPredictions({}); setPledge({}); setOu({}); setSwings({}); setGhin({}); setGators({}); setPhotos({}); setCalcutta({}); setQuotes({}); setExpenses({}); setAwards({}); setBrag({}); setCtpFeet({});
     setRoundIdx(0);
     setView('home');
     setTripId(id);
@@ -343,6 +344,7 @@ export default function HerbtownClassic() {
       subscribe(dbPath('expenses'), (v) => setExpenses(v || {})),
       subscribe(dbPath('awards'), (v) => setAwards(v || {})),
       subscribe(dbPath('brag'), (v) => setBrag(v || {})),
+      subscribe(dbPath('ctpFeet'), (v) => setCtpFeet(v || {})),
     ];
     return () => unsubs.forEach((u) => u());
   }, [tripId]);
@@ -362,7 +364,7 @@ export default function HerbtownClassic() {
 
   // Write one value deep inside a collection (e.g. scores/<round>/<hole>/<player>) so two
   // phones entering scores at once never overwrite each other's holes.
-  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin, gators: setGators, photos: setPhotos, calcutta: setCalcutta, quotes: setQuotes, expenses: setExpenses, awards: setAwards, brag: setBrag };
+  const setters = { scores: setScores, snakes: setSnakes, ctp: setCtp, sideBets: setSideBets, predictions: setPredictions, pledge: setPledge, ou: setOu, swings: setSwings, ghin: setGhin, gators: setGators, photos: setPhotos, calcutta: setCalcutta, quotes: setQuotes, expenses: setExpenses, awards: setAwards, brag: setBrag, ctpFeet: setCtpFeet };
   const patch = async (key, parts, value) => {
     const setIn = (obj, [head, ...rest]) => {
       const base = Array.isArray(obj) ? Object.assign({}, obj) : { ...(obj || {}) };
@@ -399,7 +401,7 @@ export default function HerbtownClassic() {
     await write(dbPath('photos'), null);
   };
 
-  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, awards, sideBets, brag, patch };
+  EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, awards, sideBets, brag, ctpFeet, patch };
 
   if (loading) {
     return (
@@ -2745,6 +2747,8 @@ function HoleCard({ round, holeIdx, roundScores, roundSnakes, roundCtp, roundSid
 
       {picking && <ScorePicker player={picking} par={par} current={holeScores[picking]} onPick={(v) => pickScore(picking, v)} onClose={() => setPicking(null)} />}
 
+      {TRIP.status !== 'past' && isCtpHole(round, holeIdx) && <CtpFeetCard round={round} holeIdx={holeIdx} />}
+
       {TRIP.status !== 'past' && holeIdx < round.holes && <EvidencePhotos round={round} holeIdx={holeIdx} />}
 
       {TRIP.pledgeCriteria && <PledgeHoleCard round={round} holeIdx={holeIdx} />}
@@ -3208,7 +3212,8 @@ function buildFeed(scores, snakes, ctp, sideBets) {
       const sn = snakes[round.id]?.[h];
       (Array.isArray(sn) ? sn : sn ? [sn] : []).forEach((p) => add(at(ri, h, 5), '🐍', `${lbName(p)} 3-putted #${h + 1}`, where));
       const cw = ctp[round.id]?.[h];
-      if (cw && PLAYERS.includes(cw)) add(at(ri, h, 4), '📍', `${lbName(cw)} won closest to the pin on #${h + 1}`, where);
+      const cwFt = EXTRAS.ctpFeet?.[round.id]?.[h]?.[cw];
+      if (cw && PLAYERS.includes(cw)) add(at(ri, h, 4), '📍', `${lbName(cw)} won closest to the pin on #${h + 1}${typeof cwFt === 'number' ? ` · ${cwFt} ft` : ''}`, where);
       if (cfg) {
         const bettors = Object.keys(picks).filter((b) => b !== '_pickup');
         const out = ouOutcome(round, h, rs);
@@ -4002,6 +4007,96 @@ function BragHomeCard() {
   );
 }
 
+
+// ---------- closest to the pin, in feet ----------
+const CTP_FEET = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 50, 60];
+const isCtpHole = (round, h) => h < round.holes && (round.type === 'cliffhangers' || (round.pars[h] || 4) === 3);
+const ctpFeetOn = (roundId, h) => EXTRAS.ctpFeet?.[roundId]?.[h] || {};
+// Who's closest on a hole from the feet entered: { leader, ft, tie } or null
+function ctpLeader(roundId, h) {
+  const on = Object.entries(ctpFeetOn(roundId, h)).filter(([q, v]) => PLAYERS.includes(q) && typeof v === 'number');
+  if (!on.length) return null;
+  const ft = Math.min(...on.map(([, v]) => v));
+  const at = on.filter(([, v]) => v === ft).map(([q]) => q);
+  return { leader: at.length === 1 ? at[0] : null, ft, tie: at.length > 1 ? at : null };
+}
+const fmtFt = (v) => (v === 'miss' ? 'missed' : `${v} ft`);
+
+function CtpFeetCard({ round, holeIdx }) {
+  const [picking, setPicking] = useState(null);
+  const locked = !!EXTRAS.locks?.[round.id];
+  const feet = ctpFeetOn(round.id, holeIdx);
+  const lead = ctpLeader(round.id, holeIdx);
+  const set = (player, v) => {
+    setPicking(null);
+    const before = ctpLeader(round.id, holeIdx);
+    EXTRAS.patch('ctpFeet', [round.id, holeIdx, player], v);
+    const next = { ...feet, [player]: v };
+    if (v == null) delete next[player];
+    const on = Object.entries(next).filter(([q, x]) => PLAYERS.includes(q) && typeof x === 'number');
+    let winner = null;
+    if (on.length) {
+      const ft = Math.min(...on.map(([, x]) => x));
+      const at = on.filter(([, x]) => x === ft);
+      winner = at.length === 1 ? at[0][0] : undefined; // undefined = tie, leave it for a manual call
+    }
+    if (winner !== undefined && (EXTRAS.ctp?.[round.id]?.[holeIdx] || null) !== winner) EXTRAS.patch('ctp', [round.id, holeIdx], winner);
+    // Only make noise when someone takes the lead
+    if (typeof v === 'number' && winner === player && (!before || before.leader !== player)) {
+      const kick = v <= 3;
+      SFX.play(kick ? 'birdie' : 'cash');
+      celebrate({ emoji: kick ? '🎯' : '📍', title: kick ? 'KICK-IN!' : 'STUCK IT', sub: `${lbName(player)} to ${v} ft on #${holeIdx + 1}`, confetti: kick, color: kick ? '#e0c060' : '#d4a574' });
+      pushNotify(`${round.id}-${holeIdx}-ctp-${player}-${v}`, `🎯 ${lbName(player)} stuck it to ${v} ft`, `Closest to the pin on #${holeIdx + 1} · ${shortCourse(round)}`);
+    }
+  };
+  return (
+    <div data-noswipe style={{ margin: '12px 0 4px', padding: '12px', borderRadius: '16px', background: 'rgba(212, 165, 116, 0.07)', border: '1px solid rgba(212, 165, 116, 0.3)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
+        <span style={cardTitle()}>📍 CLOSEST TO THE PIN</span>
+        <span style={{ fontSize: '10px', opacity: 0.7 }}>
+          {lead?.leader ? <>{lbName(lead.leader)} · <b>{lead.ft} ft</b></> : lead?.tie ? `Tie at ${lead.ft} ft · tap ⛳ to settle` : 'Feet from the pin'}
+        </span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+        {PLAYERS.map((q) => {
+          const v = feet[q];
+          const isLead = lead?.leader === q;
+          return (
+            <button key={q} disabled={locked} onClick={() => setPicking(q)}
+              style={{ padding: '8px 10px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: isLead ? '#d4a574' : 'rgba(244, 234, 213, 0.04)', border: `1px solid ${isLead ? '#d4a574' : 'rgba(212, 165, 116, 0.25)'}`, color: isLead ? '#0a1f0f' : '#f4ead5' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600 }}>{isLead ? '📍 ' : ''}{lbName(q)}</span>
+              <span style={{ fontSize: '12px', fontWeight: 700, opacity: v == null ? 0.4 : 1 }}>{v == null ? '—' : fmtFt(v)}</span>
+            </button>
+          );
+        })}
+      </div>
+      {picking && (
+        <div onClick={() => setPicking(null)} style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end' }}>
+          <div onClick={(e) => e.stopPropagation()} className="fade-in" style={{ width: '100%', maxWidth: '500px', margin: '0 auto', background: '#10291a', borderTop: '1px solid rgba(212, 165, 116, 0.4)', borderRadius: '20px 20px 0 0', padding: '16px 14px', paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+              <PlayerAvatar player={picking} size={34} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '16px', fontWeight: 700 }}>{lbName(picking)}</div>
+                <div style={{ fontSize: '10px', opacity: 0.6 }}>How many feet from the pin? Pace it off.</div>
+              </div>
+              <button onClick={() => setPicking(null)} style={{ background: 'transparent', border: 'none', color: '#d4a574', fontSize: '20px' }}>×</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '6px' }}>
+              {CTP_FEET.map((n) => (
+                <button key={n} onClick={() => set(picking, n)} style={{ padding: '11px 0', borderRadius: '12px', fontSize: '15px', fontWeight: 700, background: feet[picking] === n ? '#d4a574' : n <= 3 ? 'rgba(224, 192, 96, 0.15)' : 'rgba(244, 234, 213, 0.05)', border: `1px solid ${n <= 3 ? '#e0c060' : 'rgba(212, 165, 116, 0.25)'}`, color: feet[picking] === n ? '#0a1f0f' : '#f4ead5' }}>{n}</button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+              <button onClick={() => set(picking, 'miss')} style={{ ...pillBtn(feet[picking] === 'miss'), flex: 1, padding: '11px' }}>MISSED THE GREEN</button>
+              {feet[picking] != null && <button onClick={() => set(picking, null)} style={{ flex: 1, padding: '11px', background: 'transparent', border: '1px solid rgba(196, 75, 75, 0.45)', color: '#c44b4b', borderRadius: '14px', fontSize: '10px', letterSpacing: '0.8px' }}>CLEAR</button>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------- trip expenses (management fees) ----------
 // Hotels, meals, carts, caddies... whoever fronted it gets paid back by everyone it's split with.
 // Only the ledger's final settlement uses these; standings, odds and the Hall of Fame stay golf-only.
@@ -4143,7 +4238,7 @@ function ExpensesLedgerCard() {
 }
 
 // ---------- hall of fame ----------
-const HOF_KEYS = ['scores', 'snakes', 'ctp', 'sideBets', 'locks', 'predictions', 'ou', 'swings', 'gators', 'pledge', 'calcutta', 'brag'];
+const HOF_KEYS = ['scores', 'snakes', 'ctp', 'sideBets', 'locks', 'predictions', 'ou', 'swings', 'gators', 'pledge', 'calcutta', 'brag', 'ctpFeet'];
 function computeHallOfFame(trips, data) {
   const names = {};
   trips.forEach((t) => Object.assign(names, t.leaderboardNames || {}));
@@ -4189,7 +4284,7 @@ function computeHallOfFame(trips, data) {
     const d = data[t.id];
     if (!d || Object.keys(d.scores || {}).length === 0) return;
     activateTrip(t);
-    EXTRAS = { ...EXTRAS, ou: d.ou, swings: d.swings, gators: d.gators, pledge: d.pledge, locks: d.locks, calcutta: d.calcutta, photos: {}, quotes: {}, expenses: {}, sideBets: d.sideBets, brag: d.brag };
+    EXTRAS = { ...EXTRAS, ou: d.ou, swings: d.swings, gators: d.gators, pledge: d.pledge, locks: d.locks, calcutta: d.calcutta, photos: {}, quotes: {}, expenses: {}, sideBets: d.sideBets, brag: d.brag, ctpFeet: d.ctpFeet };
     const { totals } = computeTripTotals(d.scores, d.snakes, d.ctp, d.sideBets, d.locks, d.predictions);
     const complete = ROUNDS.every((r) => !!d.locks?.[r.id]);
     PLAYERS.forEach((p) => {
@@ -4235,6 +4330,10 @@ function computeHallOfFame(trips, data) {
         better('slowSwing', { p: t.swingTimer.player, v: s.secs, where: `#${s.hole} · ${round?.name || ''}` }, false);
       }));
     }
+    Object.entries(d.ctpFeet || {}).forEach(([rid, holes]) => Object.entries(holes || {}).forEach(([h, byP]) => Object.entries(byP || {}).forEach(([q, v]) => {
+      const round = ROUNDS.find((r) => r.id === rid);
+      if (typeof v === 'number') better('ctpFt', { p: q, v, where: `#${Number(h) + 1} · ${round?.name || ''}` }, true);
+    })));
     const gTotal = Object.values(d.gators || {}).reduce((s, g) => s + (g?.n || 0), 0);
     if (gTotal) better('gators', { p: null, v: gTotal, where: t.name }, false);
   });
@@ -4339,6 +4438,7 @@ function HallOfFameView({ setView, trip }) {
               {recCard('⏱', 'SLOWEST SWING', hof.rec.slowSwing, (r) => `${r.v}s`)}
               {recCard('🐊', 'MOST GATORS, ONE TRIP', hof.rec.gators, (r) => r.v)}
               {recCard('💰', 'BIGGEST TRIP WIN', hof.rec.bigTrip, (r) => fmtMoney(r.v))}
+              {recCard('📍', 'CLOSEST TO THE PIN', hof.rec.ctpFt, (r) => `${r.v} ft`)}
             </div>
           </div>
         </>
@@ -4825,8 +4925,12 @@ function nightAwards(day, scores, snakes, ctp, sideBets) {
   const swings = rounds.flatMap((r) => Object.values(EXTRAS.swings?.[r.id] || {}));
   const slowest = swings.length ? Math.max(...swings.map((s) => s.secs)) : null;
   const bragDay = bragCfg() ? bragStats(rounds.flatMap((r) => bragShots(r.id))) : null;
+  let dart = null;
+  rounds.forEach((r) => Object.entries(EXTRAS.ctpFeet?.[r.id] || {}).forEach(([h, byP]) => Object.entries(byP || {}).forEach(([q, v]) => {
+    if (typeof v === 'number' && PLAYERS.includes(q) && (!dart || v < dart.v)) dart = { p: q, v, hole: Number(h) + 1, where: shortCourse(r) };
+  })));
   const quote = seededPick(quotesFor(TRIP.pledge || PLAYERS[0]), 'night-' + day);
-  return { rounds, money, bragDay, mvp: order[0], goat: order[order.length - 1], lowNet, blowup, snakeKing: snakesN[snakeKing] ? { p: snakeKing, n: snakesN[snakeKing] } : null, slowest, quote };
+  return { rounds, money, bragDay, dart, mvp: order[0], goat: order[order.length - 1], lowNet, blowup, snakeKing: snakesN[snakeKing] ? { p: snakeKing, n: snakesN[snakeKing] } : null, slowest, quote };
 }
 const dayDone = (day, scores) => ROUNDS.filter((r) => dayOf(r) === day).every((r) => roundFinished(r, scores));
 
@@ -4863,6 +4967,7 @@ function AwardsCeremony({ day, scores, snakes, ctp, sideBets }) {
           {a.blowup && a.blowup.d >= 2 && row('💥', 'BLOW-UP OF THE DAY', a.blowup.p, `${a.blowup.g} on #${a.blowup.hole} ${a.blowup.where}`)}
           {a.snakeKing && row('🐍', 'SNAKE KING', a.snakeKing.p, `${a.snakeKing.n} snakes`)}
           {a.slowest && TRIP.swingTimer && row('⏱', 'SLOWEST SWING', TRIP.swingTimer.player, `${a.slowest}s`)}
+          {a.dart && row('📍', 'DART OF THE DAY', a.dart.p, `${a.dart.v} ft on #${a.dart.hole} ${a.dart.where}`)}
           {a.bragDay?.n > 0 && row('📏', `${bragCfg().club.toUpperCase()} REALITY CHECK`, bragCfg().player, `avg ${a.bragDay.avg} yds · claimed ${bragCfg().claim}`)}
           {VOTED_AWARDS.map((aw) => {
             const v = votes[aw.id] || {};
