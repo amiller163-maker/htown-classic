@@ -64,9 +64,8 @@ export const COURSES = {
     },
     comboForwardHoles: {
       'Black/Silver': [1, 2, 5, 6, 8, 10, 13, 16],
-      // Not on Bone Valley's card. Group rule: back tee (Silver) on the 9 easiest holes,
-      // forward tee (Gold) on the 9 hardest (handicap index 1–9).
-      'Silver/Gold': [1, 2, 4, 5, 8, 10, 13, 17, 18],
+      // Per the scorecard (confirmed by Frosty): Gold on the same 8 holes as the Black/Silver split
+      'Silver/Gold': [1, 2, 5, 6, 8, 10, 13, 16],
     },
   },
 };
