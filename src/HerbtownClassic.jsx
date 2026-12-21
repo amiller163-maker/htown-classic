@@ -77,9 +77,10 @@ function VsDivider() {
 // Display name: the trip's name for him, mixed up with his nicknames. Each player switches on his own
 // schedule (about every 7 minutes), and every phone lands on the same name because it's clock-based.
 const NICK_MS = 7 * 60 * 1000;
+let nicknamesOff = false; // set briefly to get stable, nickname-free text
 const lbName = (p) => {
   const base = TRIP.leaderboardNames?.[p] || p;
-  const nicks = NICKNAMES[p];
+  const nicks = nicknamesOff ? null : NICKNAMES[p];
   if (!nicks || !nicks.length) return base;
   const pool = [base, ...nicks];
   const str = `${p}-${Math.floor(Date.now() / NICK_MS)}`;
@@ -1597,7 +1598,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
     const before = roundScores[holeIdx] || {};
     const after = { ...before, [player]: value };
     const birdieNow = !isNaN(g) && g < par && !(prev < par);
-    const duoNow = duoCfg() && !duoWonHole(round, holeIdx, before) && duoWonHole(round, holeIdx, after);
+    const duoNow = duoCfg() && !duoWonHole(round, holeIdx, before) ? duoWonHole(round, holeIdx, after) : null;
     const sweeper = hypeCfg() && !duoNow && !hypeSwept(round, holeIdx, before) ? hypeSwept(round, holeIdx, after) : null;
     if (sweeper) {
       const sides = getHoleSides(round, holeIdx);
@@ -1619,11 +1620,13 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
       }, sweeper || duoNow ? 3400 : 0);
     }
     if (duoNow) {
-      const d = duoCfg();
-      lastLocalCelebration = Date.now() + 3000; // this phone gets the full-screen clip, not the pop-up
+      const d = duoNow;
+      lastLocalCelebration = Date.now() + 3000; // this phone gets the full-screen moment, not the pop-up
       setTimeout(() => {
-        celebrate({ video: d.video, title: 'THE DUO WINS', sub: `${d.players.map(lbName).join(' & ')} take #${holeIdx + 1}`, color: '#e07070', ms: 6200 });
-        pushNotify(`${round.id}-${holeIdx}-duo`, `💋 ${d.players.map(lbName).join(' & ')} won #${holeIdx + 1}`, `Together. ${shortCourse(round)}`);
+        const ph = d.photos ? d.photos[Math.floor(Math.random() * d.photos.length)] : null;
+        if (!d.video) SFX.play('cash');
+        celebrate({ video: d.video, photo: ph, confetti: !d.video, title: d.title || 'THE DUO WINS', sub: `${d.players.map(lbName).join(' & ')} take #${holeIdx + 1}`, color: d.color || '#e07070', ms: d.video ? 6200 : 3600 });
+        pushNotify(`${round.id}-${holeIdx}-duo-${d.icon}`, `${d.icon} ${d.players.map(lbName).join(' & ')} won #${holeIdx + 1}`, `Together. ${shortCourse(round)}`);
       }, !isNaN(g) && g < par && !(prev < par) ? 2400 : 0);
     }
     const sh = shameFor(player);
@@ -3289,7 +3292,8 @@ function buildFeed(scores, snakes, ctp, sideBets) {
         const { points } = teamHolePoints(sides, net);
         if (points.length === 2 && points[0].winners === points[1].winners) add(at(ri, h, 1), '🧹', `${points[0].winners.map(lbName).join(' & ')} swept #${h + 1}`, where);
       }
-      if (duoWonHole(round, h, hs)) add(at(ri, h, 1) + 0.5, '💋', `${duoCfg().players.map(lbName).join(' & ')} won #${h + 1} together`, where);
+      const dw = duoWonHole(round, h, hs);
+      if (dw) add(at(ri, h, 1) + 0.5, dw.icon, `${dw.players.map(lbName).join(' & ')} won #${h + 1} together`, where);
       const bets = sideBets?.[round.id]?.[h];
       (Array.isArray(bets) ? bets : Object.values(bets || {})).forEach((b) => {
         if (b?.winner && PLAYERS.includes(b.winner)) add(at(ri, h, 4), '⚡', `${lbName(b.winner)} won a $${b.amount} side bet on #${h + 1}`, where);
@@ -4092,20 +4096,26 @@ function hypeSwept(round, h, hs) {
 const shameFor = (player) => (PLAYERS.includes(player) && TRIP.shame?.[player]) || null;
 const shamePlayers = () => Object.keys(TRIP.shame || {}).filter((q) => PLAYERS.includes(q));
 
-// ---------- the duo: Herby + Limp Dick win a hole together ----------
-const duoCfg = () => (TRIP.duo && TRIP.duo.players.every((q) => PLAYERS.includes(q)) ? TRIP.duo : null);
+// ---------- duos: partners who win a hole together get their clip or photo ----------
+// TRIP.duos = [{ players, video | photos, icon, title }]
+const duoList = () => (TRIP.duos || []).filter((d) => d.players.every((q) => PLAYERS.includes(q)));
+const duoCfg = () => (duoList().length ? duoList() : null);
+// The duo (if any) that won this hole as partners
 function duoWonHole(round, h, hs) {
-  const cfg = duoCfg();
-  if (!cfg) return false;
+  if (!duoCfg()) return null;
   const sides = getHoleSides(round, h);
-  if (!sides || sides.soloPlayer || !PLAYERS.every((q) => hs?.[q] != null && hs[q] !== '')) return false;
-  const mine = cfg.players.every((q) => sides.sideA.includes(q)) ? sides.sideA : cfg.players.every((q) => sides.sideB.includes(q)) ? sides.sideB : null;
-  if (!mine) return false;
+  if (!sides || sides.soloPlayer || !PLAYERS.every((q) => hs?.[q] != null && hs[q] !== '')) return null;
   const net = Object.fromEntries(PLAYERS.map((q) => [q, holeNet(round, hs, q, h)]));
   const { points } = teamHolePoints(sides, net);
-  const won = points.filter((pt) => pt.winners === mine).length;
-  return won > points.length - won;
+  return duoList().find((d) => {
+    const mine = d.players.every((q) => sides.sideA.includes(q)) ? sides.sideA : d.players.every((q) => sides.sideB.includes(q)) ? sides.sideB : null;
+    if (!mine) return false;
+    const won = points.filter((pt) => pt.winners === mine).length;
+    return won > points.length - won;
+  }) || null;
 }
+const duoByIcon = (icon) => duoList().find((d) => d.icon === icon) || null;
+
 
 // ---------- closest to the pin, in feet ----------
 const CTP_FEET = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 25, 30, 35, 40, 50, 60];
@@ -4974,7 +4984,7 @@ function CelebrationLayer() {
       background: c.spotlight ? 'radial-gradient(circle at 50% 45%, rgba(255,240,200,0.25) 0, rgba(0,0,0,0.85) 45%)' : c.flash ? `radial-gradient(circle at 50% 45%, ${c.flash}99 0, rgba(0,0,0,0.88) 65%)` : 'rgba(0,0,0,0.55)', animation: 'celeIn 0.25s ease' }}>
       {c.confetti && <Confetti />}
       <div style={{ textAlign: 'center', animation: 'celePop 0.45s cubic-bezier(.2,1.6,.4,1)', position: 'relative' }}>
-        {c.photo ? <img src={c.photo} alt="" style={{ height: 'min(52vh, 440px)', borderRadius: '18px', border: '3px solid #e0c060', boxShadow: '0 10px 40px rgba(0,0,0,0.6)', display: 'block', margin: '0 auto', animation: 'celePop 0.5s cubic-bezier(.2,1.6,.4,1)' }} />
+        {c.photo ? <img src={c.photo} alt="" style={{ maxHeight: 'min(52vh, 440px)', maxWidth: '88vw', width: 'auto', height: 'auto', borderRadius: '18px', border: '3px solid #e0c060', boxShadow: '0 10px 40px rgba(0,0,0,0.6)', display: 'block', margin: '0 auto', animation: 'celePop 0.5s cubic-bezier(.2,1.6,.4,1)' }} />
           : c.video ? <CelebrationVideo src={c.video} />
           : c.gif ? <img src={c.gif} alt="" style={{ width: 'min(86vw, 420px)', borderRadius: '16px', boxShadow: '0 10px 40px rgba(0,0,0,0.6)', display: 'block', margin: '0 auto' }} />
           : <div style={{ fontSize: '84px', lineHeight: 1 }}>{c.emoji}</div>}
@@ -4990,22 +5000,26 @@ function LiveToasts({ scores, snakes, ctp, sideBets, ready }) {
   const seen = useRef(null);
   const [toast, setToast] = useState(null);
   const ev = ready && TRIP.status !== 'past' ? buildFeed(scores, snakes, ctp, sideBets) : [];
+  // Match events by their real-name text so a nickname switching doesn't look like news
+  nicknamesOff = true;
+  const ids = ready && TRIP.status !== 'past' ? buildFeed(scores, snakes, ctp, sideBets).map((e) => e.text) : [];
+  nicknamesOff = false;
   useEffect(() => {
     if (!ready) return;
-    const texts = ev.map((e) => e.text);
+    const texts = ids;
     if (!seen.current) { seen.current = new Set(texts); return; }
-    const fresh = ev.filter((e) => !seen.current.has(e.text));
+    const fresh = ev.filter((e, i) => !seen.current.has(ids[i]));
     texts.forEach((t) => seen.current.add(t));
     if (fresh.length && Date.now() - lastLocalCelebration > 3000) {
       setToast({ ...fresh[0], id: Date.now() });
       if (['🐦', '🦅', '🚨'].includes(fresh[0].icon)) SFX.play('birdie');
     }
   });
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), ['🕺', '💋', '🙈'].includes(toast.icon) ? 7000 : 4200); return () => clearTimeout(t); }, [toast?.id]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), ['🕺', '🙈'].includes(toast.icon) || duoByIcon(toast.icon) ? 7000 : 4200); return () => clearTimeout(t); }, [toast?.id]);
   if (!toast) return null;
   return (
     <div onClick={() => setToast(null)} className="fade-in" style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top) + 10px)', left: '12px', right: '12px', zIndex: 1250, maxWidth: '476px', margin: '0 auto', background: 'rgba(16, 41, 26, 0.97)', border: '1px solid #d4a574', borderRadius: '16px', padding: '12px 14px', display: 'flex', gap: '10px', alignItems: 'center', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
-      {toast.icon === '🙈' && shamePlayers().some((q) => toast.text.includes(lbName(q))) ? <CelebrationVideo src={TRIP.shame[shamePlayers().find((q) => toast.text.includes(lbName(q)))].video} small /> : hypeCfg() && ['🐦', '🦅', '🚨', '📍', '🧹'].includes(toast.icon) && hypePlayers().some((q) => toast.text.includes(lbName(q))) ? <img src={hypePhotoFor(hypePlayers().find((q) => toast.text.includes(lbName(q))))} alt="" style={{ width: '54px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} /> : toast.icon === '💋' && duoCfg() ? <CelebrationVideo src={duoCfg().video} small /> : toast.icon === '🕺' && bragCfg()?.gif ? <img src={bragCfg().gif} alt="" style={{ width: '96px', borderRadius: '10px' }} /> : <span style={{ fontSize: '24px' }}>{toast.icon}</span>}
+      {toast.icon === '🙈' && shamePlayers().some((q) => toast.text.includes(lbName(q))) ? <CelebrationVideo src={TRIP.shame[shamePlayers().find((q) => toast.text.includes(lbName(q)))].video} small /> : hypeCfg() && ['🐦', '🦅', '🚨', '📍', '🧹'].includes(toast.icon) && hypePlayers().some((q) => toast.text.includes(lbName(q))) ? <img src={hypePhotoFor(hypePlayers().find((q) => toast.text.includes(lbName(q))))} alt="" style={{ width: '54px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} /> : duoByIcon(toast.icon) ? (duoByIcon(toast.icon).video ? <CelebrationVideo src={duoByIcon(toast.icon).video} small /> : <img src={duoByIcon(toast.icon).photos[0]} alt="" style={{ width: '72px', height: '72px', objectFit: 'cover', borderRadius: '10px' }} />) : toast.icon === '🕺' && bragCfg()?.gif ? <img src={bragCfg().gif} alt="" style={{ width: '96px', borderRadius: '10px' }} /> : <span style={{ fontSize: '24px' }}>{toast.icon}</span>}
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: '13px', fontWeight: 600 }}>{toast.text}</div>
         <div style={{ fontSize: '10px', opacity: 0.55 }}>{toast.where} · just now</div>

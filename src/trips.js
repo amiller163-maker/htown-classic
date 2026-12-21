@@ -219,8 +219,12 @@ export const TRIPS = [
     coords: { lat: 27.6556, lon: -81.9512 }, // Streamsong Resort, for the tee-time forecast
     // Herby swears his 4 iron goes 220. Every one gets logged.
     brag: { player: 'Herby', club: '4 iron', claim: 220, quote: 'Bro, my NY 4 iron goes 220 though.', gifAt: 210, gif: '/herby-210.gif', shameUnder: 160 },
-    // When Herby and Limp Dick are partners and win a hole, the clip plays
-    duo: { players: ['Herby', 'Marshall'], video: '/herby-ld-win.mp4' },
+    // Partners who win a hole together: Herby + Limp Dick get the cart clip (Friday),
+    // Frosty + Herby get one of their photos (Thursday)
+    duos: [
+      { players: ['Herby', 'Marshall'], video: '/herby-ld-win.mp4', icon: '💋' },
+      { players: ['Frosty', 'Herby'], photos: ['/frosty-herby-1.jpg', '/frosty-herby-2.jpg'], icon: '🤙', title: 'THE BOYS', color: '#e0c060' },
+    ],
     // Herby's swing-and-miss plays on his double bogeys (or worse) and any 4 iron under 160
     shame: { Herby: { video: '/herby-whiff.mp4', overPar: 2 } },
     // Hype photos pop up on birdies, closest-to-the-pin leads and hole sweeps (one at random).
