@@ -219,6 +219,8 @@ export const TRIPS = [
     coords: { lat: 27.6556, lon: -81.9512 }, // Streamsong Resort, for the tee-time forecast
     // Herby swears his 4 iron goes 220. Every one gets logged.
     brag: { player: 'Herby', club: '4 iron', claim: 220, quote: 'Bro, my NY 4 iron goes 220 though.', gifAt: 210, gif: '/herby-210.gif' },
+    // When Herby and Limp Dick are partners and win a hole, the clip plays
+    duo: { players: ['Herby', 'Marshall'], video: '/herby-ld-win.mp4' },
     gatorOU: { value: 5, defaultLine: 3.5 }, // per-round over/under on gator sightings, $ per opposing pick
     calcutta: { payouts: [0.7, 0.3], increment: 10 },
     expenseManager: 'Frosty', // logs hotels, meals, etc. — settled in the ledger's final payout // pot split for owners of 1st / 2nd in trip money
