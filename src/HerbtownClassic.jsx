@@ -5051,9 +5051,10 @@ function LiveToasts({ scores, snakes, ctp, sideBets, ready }) {
   const sig = live.map((e) => e.key).join('|');
   useEffect(() => {
     if (!ready) return;
-    if (!seen.current) { seen.current = new Set(live.map((e) => e.key)); return; }
     // Wait for the scores to stop moving, then show the best new thing once
     const t = setTimeout(() => {
+      // First time through, everything loaded so far is old news
+      if (!seen.current) { seen.current = new Set(liveRef.current.map((e) => e.key)); return; }
       const fresh = liveRef.current.filter((e) => !seen.current.has(e.key));
       fresh.forEach((e) => seen.current.add(e.key));
       if (!fresh.length || Date.now() - lastLocalCelebration <= 3000) return;
