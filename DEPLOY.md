@@ -310,15 +310,7 @@ This almost always means one of the Firebase environment variables has a typo.
 Your Firebase Realtime Database isn't in test mode.
 
 1. Go to Firebase Console → your project → Realtime Database → **Rules** tab
-2. Make sure the rules look like this:
-    ```json
-    {
-      "rules": {
-        ".read": true,
-        ".write": true
-      }
-    }
-    ```
+2. Paste in everything from `database.rules.json` (in this folder)
 3. Click **"Publish"**
 
 ### "Vercel can't find my GitHub repo"

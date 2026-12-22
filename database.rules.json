@@ -1,0 +1,23 @@
+{
+  "rules": {
+    "scores": {".read": true, ".write": true},
+    "snakes": {".read": true, ".write": true},
+    "ctp": {".read": true, ".write": true},
+    "sideBets": {".read": true, ".write": true},
+    "locks": {".read": true, ".write": true},
+    "predictions": {".read": true, ".write": true},
+    "pledge": {".read": true},
+    "ou": {".read": true},
+    "swings": {".read": true},
+    "ghin": {".read": true},
+    "gators": {".read": true},
+    "photos": {".read": true},
+    "calcutta": {".read": true},
+    "quotes": {".read": true},
+    "expenses": {".read": true},
+    "awards": {".read": true},
+    "brag": {".read": true},
+    "ctpFeet": {".read": true},
+    "trips": {"$trip": {"$section": {".read": true, ".write": true}}}
+  }
+}

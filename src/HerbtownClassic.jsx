@@ -1605,55 +1605,31 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
     setCurrentHole(round.holes - 1);
   }, [round.id]);
 
+  // Pop-ups wait until everyone's score is in and the tapping has stopped, then the hole gets one.
+  const latest = useRef({});
+  latest.current = { scores, snakes };
+  const told = useRef({}); // roundId-hole -> { ids: moments already shown, timer }
+  const queueHole = (holeIdx, wait = 2500) => {
+    const key = `${round.id}-${holeIdx}`;
+    const tripId = TRIP.id;
+    const now = () => holeMoments(round, holeIdx, latest.current.scores[round.id]?.[holeIdx], latest.current.snakes[round.id]?.[holeIdx]);
+    const t = (told.current[key] = told.current[key] || { ids: new Set(), timer: null });
+    if (!t.timer) now().forEach((m) => t.ids.add(m.id)); // already on the card before this edit
+    clearTimeout(t.timer);
+    lastLocalCelebration = Date.now() + wait; // this phone gets the full-screen moment, not the toast
+    t.timer = setTimeout(() => {
+      t.timer = null;
+      if (TRIP.id !== tripId) return;
+      const fresh = now().filter((m) => !t.ids.has(m.id));
+      fresh.forEach((m) => t.ids.add(m.id));
+      showHoleMoments(round, holeIdx, fresh);
+    }, wait);
+  };
+  queueHoleMoments = queueHole;
+
   const setHoleScore = (holeIdx, player, value) => {
     if (isLocked) return;
-    const g = parseInt(value, 10);
-    const prev = parseInt(roundScores[holeIdx]?.[player], 10);
-    const par = round.pars[holeIdx] || 4;
-    const before = roundScores[holeIdx] || {};
-    const after = { ...before, [player]: value };
-    const birdieNow = !isNaN(g) && g < par && !(prev < par);
-    const duoNow = duoCfg() && !duoWonHole(round, holeIdx, before) ? duoWonHole(round, holeIdx, after) : null;
-    const sweeper = hypeCfg() && !duoNow && !hypeSwept(round, holeIdx, before) ? hypeSwept(round, holeIdx, after) : null;
-    if (sweeper) {
-      const sides = getHoleSides(round, holeIdx);
-      const mates = sides.sideA.includes(sweeper) ? sides.sideA : sides.sideB;
-      lastLocalCelebration = Date.now() + 3000;
-      setTimeout(() => {
-        SFX.play('cash');
-        celebrate({ photo: hypePhotoFor(sweeper), title: 'SWEEP', sub: `${mates.map(lbName).join(' & ')} take both points on #${holeIdx + 1}`, confetti: true, color: '#e0c060', ms: 3200 });
-      }, birdieNow ? 2400 : 0);
-    }
-    // For the pledge, a real par counts as something good
-    if (!isNaN(g) && g === par && prev !== par && TRIP.hype?.[player]?.parIsGood && hypePhotoFor(player)) {
-      const ph = hypePhotoFor(player);
-      lastLocalCelebration = Date.now() + 3000;
-      setTimeout(() => {
-        SFX.play('cash');
-        celebrate({ photo: ph, title: 'A REAL PAR', sub: `${lbName(player)} on #${holeIdx + 1}. Somebody frame it.`, confetti: true, color: '#c090d0', ms: 3000 });
-        pushNotify(`${round.id}-${holeIdx}-${player}-par`, `🎓 ${lbName(player)} made a par on #${holeIdx + 1}`, `No strokes needed · ${shortCourse(round)}`);
-      }, sweeper || duoNow ? 3400 : 0);
-    }
-    if (duoNow) {
-      const d = duoNow;
-      lastLocalCelebration = Date.now() + 3000; // this phone gets the full-screen moment, not the pop-up
-      setTimeout(() => {
-        const ph = d.photos ? d.photos[Math.floor(Math.random() * d.photos.length)] : null;
-        if (!d.video) SFX.play('cash');
-        celebrate({ video: d.video, photo: ph, confetti: !d.video, title: d.title || 'THE DUO WINS', sub: `${d.players.map(lbName).join(' & ')} take #${holeIdx + 1}`, color: d.color || '#e07070', ms: d.video ? 6200 : 3600 });
-        pushNotify(`${round.id}-${holeIdx}-duo-${d.icon}`, `${d.icon} ${d.players.map(lbName).join(' & ')} won #${holeIdx + 1}`, `Together. ${shortCourse(round)}`);
-      }, !isNaN(g) && g < par && !(prev < par) ? 2400 : 0);
-    }
-    const sh = shameFor(player);
-    if (sh && !isNaN(g) && g - par >= sh.overPar && !(prev - par >= sh.overPar)) {
-      lastLocalCelebration = Date.now() + 3000;
-      const over = g - par;
-      setTimeout(() => {
-        celebrate({ video: sh.video, title: over === 2 ? 'DOUBLE' : over === 3 ? 'TRIPLE' : `A${[8, 11, 18].includes(g) ? 'N' : ''} ${g}`, sub: `${lbName(player)} on #${holeIdx + 1}. Classic.`, color: '#e07070', ms: 6000 });
-        pushNotify(`${round.id}-${holeIdx}-${player}-shame`, `🙈 ${lbName(player)} made a${[8, 11, 18].includes(g) ? 'n' : ''} ${g} on #${holeIdx + 1}`, `${over === 2 ? 'Double' : over === 3 ? 'Triple' : 'Plus ' + over} · ${shortCourse(round)}`);
-      }, duoNow ? 6500 : sweeper ? 3400 : 0);
-    }
-    if (!isNaN(g) && g < par && !(prev < par)) announce(g === 1 ? 'ace' : g <= par - 2 ? 'eagle' : 'birdie', player, holeIdx, round);
+    queueHole(holeIdx);
     patch('scores', [round.id, holeIdx, player], value);
   };
 
@@ -1662,7 +1638,7 @@ function RoundView({ round, roundIdx, scores, snakes, ctp, sideBets, locks, pred
     // Normalize current value to array (handles legacy string entries)
     const current = snakes[round.id]?.[holeIdx];
     let arr = Array.isArray(current) ? [...current] : (current ? [current] : []);
-    if (!arr.includes(player)) announce('snake', player, holeIdx, round);
+    queueHole(holeIdx);
     arr = arr.includes(player) ? arr.filter((p) => p !== player) : [...arr, player];
     patch('snakes', [round.id, holeIdx], arr);
   };
@@ -2882,6 +2858,7 @@ function MarshOUCard({ round, holeIdx, roundScores }) {
     }
     if (!confirm(lbName(cfg.player) + ' picked up on hole ' + (holeIdx + 1) + '? Pick-up bets pay 2:1.')) return;
     announce('pickup', cfg.player, holeIdx, round);
+    queueHoleMoments(holeIdx, 3000); // his score goes on the card too, after the pickup has had its moment
     EXTRAS.patch('ou', [round.id, holeIdx, '_pickup'], true);
     // A pickup goes on the card as the max (triple bogey) if no score is in yet
     const cur = roundScores?.[holeIdx]?.[cfg.player];
@@ -3274,41 +3251,42 @@ function buildFeed(scores, snakes, ctp, sideBets) {
       const hs = rs[h] || {};
       const par = round.pars[h] || 4;
       const picks = EXTRAS.ou?.[round.id]?.[h] || {};
+      const addH = (...x) => { add(...x); ev[ev.length - 1].waiting = !holeComplete(hs); }; // no pop-up until the hole is done
       PLAYERS.forEach((p) => {
         const g = parseInt(hs[p], 10);
         if (isNaN(g)) return;
         const d = g - par;
-        if (g === 1) add(at(ri, h, 9), '🚨', `ACE! ${lbName(p)} holed it on #${h + 1}`, where);
-        else if (d <= -2) add(at(ri, h, 8), '🦅', `${lbName(p)} eagled #${h + 1}`, where);
-        else if (d === -1) add(at(ri, h, 7), '🐦', `${lbName(p)} birdied #${h + 1}`, where);
-        else if (d >= 2 && shameFor(p) && d >= shameFor(p).overPar) add(at(ri, h, 3), '🙈', `${lbName(p)} made a${[8, 11, 18].includes(g) ? 'n' : ''} ${g} on #${h + 1}${d === 2 ? ' (double)' : '. Brutal.'}`, where);
-        else if (d >= 3 && !(picks._pickup && cfg && p === cfg.player)) add(at(ri, h, 3), '💥', `${lbName(p)} carded a${[8, 11, 18].includes(g) ? 'n' : ''} ${g} on #${h + 1}. Brutal.`, where);
+        if (g === 1) addH(at(ri, h, 9), '🚨', `ACE! ${lbName(p)} holed it on #${h + 1}`, where);
+        else if (d <= -2) addH(at(ri, h, 8), '🦅', `${lbName(p)} eagled #${h + 1}`, where);
+        else if (d === -1) addH(at(ri, h, 7), '🐦', `${lbName(p)} birdied #${h + 1}`, where);
+        else if (d >= 2 && shameFor(p) && d >= shameFor(p).overPar) addH(at(ri, h, 3), '🙈', `${lbName(p)} made a${[8, 11, 18].includes(g) ? 'n' : ''} ${g} on #${h + 1}${d === 2 ? ' (double)' : '. Brutal.'}`, where);
+        else if (d >= 3 && !(picks._pickup && cfg && p === cfg.player)) addH(at(ri, h, 3), '💥', `${lbName(p)} carded a${[8, 11, 18].includes(g) ? 'n' : ''} ${g} on #${h + 1}. Brutal.`, where);
       });
       const sn = snakes[round.id]?.[h];
-      (Array.isArray(sn) ? sn : sn ? [sn] : []).forEach((p) => add(at(ri, h, 5), '🐍', `${lbName(p)} 3-putted #${h + 1}`, where));
+      (Array.isArray(sn) ? sn : sn ? [sn] : []).forEach((p) => addH(at(ri, h, 5), '🐍', `${lbName(p)} 3-putted #${h + 1}`, where));
       const cw = ctp[round.id]?.[h];
       const cwFt = EXTRAS.ctpFeet?.[round.id]?.[h]?.[cw];
-      if (cw && PLAYERS.includes(cw)) add(at(ri, h, 4), '📍', `${lbName(cw)} won closest to the pin on #${h + 1}${typeof cwFt === 'number' ? ` · ${cwFt} ft` : ''}`, where);
+      if (cw && PLAYERS.includes(cw)) addH(at(ri, h, 4), '📍', `${lbName(cw)} won closest to the pin on #${h + 1}${typeof cwFt === 'number' ? ` · ${cwFt} ft` : ''}`, where);
       if (cfg) {
         const bettors = Object.keys(picks).filter((b) => b !== '_pickup');
         const out = ouOutcome(round, h, rs);
         const cashers = (o) => bettors.filter((b) => ouPickResult(picks[b], o, cfg.value) > 0).map(lbName);
         if (out === 'pickup') {
           const c = cashers('pickup');
-          add(at(ri, h, 6), '🫳', `${lbName(cfg.player)} picked up on #${h + 1}${c.length ? `. ${c.join(' & ')} cash${c.length === 1 ? 'es' : ''} in` : ''}`, where);
+          addH(at(ri, h, 6), '🫳', `${lbName(cfg.player)} picked up on #${h + 1}${c.length ? `. ${c.join(' & ')} cash${c.length === 1 ? 'es' : ''} in` : ''}`, where);
         } else if ((out === 'over' || out === 'under') && bettors.length) {
           const c = cashers(out);
-          add(at(ri, h, 2), '🎯', `${lbName(cfg.player)} went ${out === 'over' ? 'OVER double' : 'under double'} on #${h + 1}${c.length ? ` · ${c.join(' & ')} win${c.length === 1 ? 's' : ''}` : ` · ${lbName(cfg.player)} wins`}`, where);
+          addH(at(ri, h, 2), '🎯', `${lbName(cfg.player)} went ${out === 'over' ? 'OVER double' : 'under double'} on #${h + 1}${c.length ? ` · ${c.join(' & ')} win${c.length === 1 ? 's' : ''}` : ` · ${lbName(cfg.player)} wins`}`, where);
         }
       }
       const sides = getHoleSides(round, h);
       if (sides && !sides.soloPlayer && RULES.matchScoring === 'lowHigh' && PLAYERS.every((p) => hs[p] != null && hs[p] !== '')) {
         const net = Object.fromEntries(PLAYERS.map((p) => [p, holeNet(round, hs, p, h)]));
         const { points } = teamHolePoints(sides, net);
-        if (points.length === 2 && points[0].winners === points[1].winners) add(at(ri, h, 1), '🧹', `${points[0].winners.map(lbName).join(' & ')} swept #${h + 1}`, where);
+        if (points.length === 2 && points[0].winners === points[1].winners) addH(at(ri, h, 1), '🧹', `${points[0].winners.map(lbName).join(' & ')} swept #${h + 1}`, where);
       }
       const dw = duoWonHole(round, h, hs);
-      if (dw) add(at(ri, h, 1) + 0.5, dw.icon, `${dw.players.map(lbName).join(' & ')} won #${h + 1} together`, where);
+      if (dw) addH(at(ri, h, 1) + 0.5, dw.icon, `${dw.players.map(lbName).join(' & ')} won #${h + 1} together`, where);
       const bets = sideBets?.[round.id]?.[h];
       (Array.isArray(bets) ? bets : Object.values(bets || {})).forEach((b) => {
         if (b?.winner && PLAYERS.includes(b.winner)) add(at(ri, h, 4), '⚡', `${lbName(b.winner)} won a $${b.amount} side bet on #${h + 1}`, where);
@@ -4153,7 +4131,7 @@ function CtpFeetCard({ round, holeIdx }) {
   const lead = ctpLeader(round.id, holeIdx);
   const set = (player, v) => {
     setPicking(null);
-    const before = ctpLeader(round.id, holeIdx);
+    queueHoleMoments(holeIdx, 4000); // longer, so the rest of the group's feet can go in
     EXTRAS.patch('ctpFeet', [round.id, holeIdx, player], v);
     const next = { ...feet, [player]: v };
     if (v == null) delete next[player];
@@ -4165,13 +4143,6 @@ function CtpFeetCard({ round, holeIdx }) {
       winner = at.length === 1 ? at[0][0] : undefined; // undefined = tie, leave it for a manual call
     }
     if (winner !== undefined && (EXTRAS.ctp?.[round.id]?.[holeIdx] || null) !== winner) EXTRAS.patch('ctp', [round.id, holeIdx], winner);
-    // Only make noise when someone takes the lead
-    if (typeof v === 'number' && winner === player && (!before || before.leader !== player)) {
-      const kick = v <= 3;
-      SFX.play(kick ? 'birdie' : 'cash');
-      celebrate({ photo: hypePhotoFor(player), emoji: kick ? '🎯' : '📍', title: kick ? 'KICK-IN!' : 'STUCK IT', sub: `${lbName(player)} to ${v} ft on #${holeIdx + 1}`, confetti: kick, color: kick ? '#e0c060' : '#d4a574' });
-      pushNotify(`${round.id}-${holeIdx}-ctp-${player}-${v}`, `🎯 ${lbName(player)} stuck it to ${v} ft`, `Closest to the pin on #${holeIdx + 1} · ${shortCourse(round)}`);
-    }
   };
   return (
     <div data-noswipe style={{ margin: '12px 0 4px', padding: '12px', borderRadius: '16px', background: 'rgba(212, 165, 116, 0.07)', border: '1px solid rgba(212, 165, 116, 0.3)' }}>
@@ -4882,13 +4853,13 @@ async function enablePush() {
   localStorage.setItem('herbtown-push', '1');
 }
 const pushSent = new Set();
-function pushNotify(key, title, body) {
+function pushNotify(key, title, body, tag = key) {
   if (!TRIP.dbPrefix || !TRIP.dbPrefix.startsWith('trips/') || pushSent.has(key)) return;
   pushSent.add(key);
   fetch('/api/notify', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ trip: TRIP.dbPrefix, title, body, tag: key, exclude: localStorage.getItem('herbtown-push') ? pushId() : '' }),
+    body: JSON.stringify({ trip: TRIP.dbPrefix, title, body, tag, exclude: localStorage.getItem('herbtown-push') ? pushId() : '' }),
   }).catch(() => {});
 }
 
@@ -4930,20 +4901,74 @@ function announce(kind, player, holeIdx, round, extra = {}) {
   const hole = holeIdx + 1;
   const where = shortCourse(round);
   const K = {
-    ace: { sfx: 'birdie', emoji: '🚨', title: 'HOLE IN ONE', sub: `${name} on #${hole}`, confetti: true, color: '#e0c060', push: [`🚨 ACE! ${name}`, `Hole ${hole} at ${where}`] },
-    eagle: { sfx: 'birdie', emoji: '🦅', title: 'EAGLE!', sub: `${name} on #${hole}`, confetti: true, color: '#e0c060', push: [`🦅 ${name} eagled #${hole}`, where] },
-    birdie: { sfx: 'birdie', emoji: '🐦', title: 'BIRDIE!', sub: `${name} on #${hole}`, confetti: true, color: '#8fc06e', push: [`🐦 ${name} birdied #${hole}`, where] },
-    snake: { sfx: 'hiss', emoji: '🐍', title: 'SNAKE', sub: `${name} 3-putted #${hole}`, flash: '#c44b4b', color: '#e07070', push: [`🐍 ${name} 3-putted #${hole}`, where] },
     pickup: { sfx: 'trombone', emoji: '🫳', title: 'HE PICKED IT UP', sub: `${name} on #${hole}`, spotlight: true, color: '#c090d0', push: [`🫳 ${name} picked up on #${hole}`, 'Pick-up bets pay 2:1'] },
     delay: { sfx: 'buzzer', emoji: '⏱', title: 'DELAY OF GAME', sub: `${name} · ${extra.secs || ''}s`, flash: '#c44b4b', color: '#e07070', push: [`⏱ ${name}: ${extra.secs}s over the ball`, `Hole ${hole} at ${where}`] },
     gator: { sfx: 'gator', emoji: '🐊', title: 'GATOR!', sub: `#${extra.n} spotted at ${where}`, color: '#8fc06e', push: [`🐊 Gator #${extra.n} at ${where}`, 'Gator Watch'] },
     done: { sfx: 'cash', emoji: '🏁', title: 'ROUND IN THE BOOKS', sub: where, confetti: true, color: '#d4a574', push: [`🏁 ${round.name} is final`, 'Recap is ready in the app'] },
   }[kind];
   if (!K) return;
-  if (['ace', 'eagle', 'birdie'].includes(kind) && hypePhotoFor(player)) K.photo = hypePhotoFor(player);
   SFX.play(K.sfx);
   celebrate(K);
   if (K.push) pushNotify(`${round.id}-${holeIdx}-${player || ''}-${kind}-${extra.n || ''}`, K.push[0], K.push[1]);
+}
+
+// ---------- hole moments: one pop-up per hole, once the scores are in ----------
+let queueHoleMoments = () => {}; // set by the open round
+const holeComplete = (hs) => PLAYERS.every((q) => hs?.[q] != null && hs[q] !== '');
+const aN = (g) => `a${[8, 11, 18].includes(g) ? 'n' : ''} ${g}`;
+// Which moment gets the screen when a hole has several (highest wins)
+const momentRank = (icon) => (duoByIcon(icon) ? 7 : { '🚨': 9, '🦅': 8, '🎯': 6.5, '🐦': 6, '🧹': 5, '🎓': 4, '🙈': 3, '📍': 2.5, '🐍': 2 }[icon] || 1);
+// Everything worth a pop-up on a finished hole: [{ id, icon, line, sfx, cel }]. Empty until all scores are in.
+function holeMoments(round, h, hs, rawSnakes) {
+  if (h >= round.holes || !holeComplete(hs)) return [];
+  const par = round.pars[h] || 4;
+  const n = h + 1;
+  const out = [];
+  PLAYERS.forEach((p) => {
+    const g = parseInt(hs[p], 10);
+    if (isNaN(g)) return;
+    const name = lbName(p);
+    const d = g - par;
+    const sh = shameFor(p);
+    if (d < 0) {
+      const [kind, icon, title, verb] = g === 1 ? ['ace', '🚨', 'HOLE IN ONE', 'aced'] : d <= -2 ? ['eagle', '🦅', 'EAGLE!', 'eagled'] : ['birdie', '🐦', 'BIRDIE!', 'birdied'];
+      out.push({ id: `${kind}-${p}`, icon, line: `${name} ${verb} #${n}`, sfx: 'birdie', cel: () => ({ photo: hypePhotoFor(p), emoji: icon, title, sub: `${name} on #${n}`, confetti: true, color: kind === 'birdie' ? '#8fc06e' : '#e0c060' }) });
+    } else if (d === 0 && TRIP.hype?.[p]?.parIsGood && hypePhotoFor(p)) {
+      out.push({ id: `par-${p}`, icon: '🎓', line: `${name} made a par on #${n}`, sfx: 'cash', cel: () => ({ photo: hypePhotoFor(p), title: 'A REAL PAR', sub: `${name} on #${n}. Somebody frame it.`, confetti: true, color: '#c090d0', ms: 3000 }) });
+    } else if (sh && d >= sh.overPar) {
+      out.push({ id: `shame-${p}-${g}`, icon: '🙈', line: `${name} made ${aN(g)} on #${n}`, cel: () => ({ video: sh.video, title: d === 2 ? 'DOUBLE' : d === 3 ? 'TRIPLE' : aN(g).toUpperCase(), sub: `${name} on #${n}. Classic.`, color: '#e07070', ms: 6000 }) });
+    }
+  });
+  const duo = duoWonHole(round, h, hs);
+  const sweeper = !duo && hypeCfg() ? hypeSwept(round, h, hs) : null;
+  if (duo) {
+    const names = duo.players.map(lbName).join(' & ');
+    out.push({ id: `duo-${duo.icon}`, icon: duo.icon, line: `${names} won #${n}`, sfx: duo.video ? null : 'cash', cel: () => ({ video: duo.video, photo: duo.photos ? duo.photos[Math.floor(Math.random() * duo.photos.length)] : null, confetti: !duo.video, title: duo.title || 'THE DUO WINS', sub: `${names} take #${n}`, color: duo.color || '#e07070', ms: duo.video ? 6200 : 3600 }) });
+  } else if (sweeper) {
+    const sides = getHoleSides(round, h);
+    const names = (sides.sideA.includes(sweeper) ? sides.sideA : sides.sideB).map(lbName).join(' & ');
+    out.push({ id: `sweep-${sides.sideA.includes(sweeper) ? 'A' : 'B'}`, icon: '🧹', line: `${names} swept #${n}`, sfx: 'cash', cel: () => ({ photo: hypePhotoFor(sweeper), title: 'SWEEP', sub: `${names} take both points on #${n}`, confetti: true, color: '#e0c060', ms: 3200 }) });
+  }
+  const lead = isCtpHole(round, h) ? ctpLeader(round.id, h) : null;
+  if (lead?.leader) {
+    const kick = lead.ft <= 3;
+    const name = lbName(lead.leader);
+    out.push({ id: `ctp-${lead.leader}-${lead.ft}`, icon: kick ? '🎯' : '📍', line: `${name} stuck it to ${lead.ft} ft on #${n}`, sfx: kick ? 'birdie' : 'cash', cel: () => ({ photo: hypePhotoFor(lead.leader), emoji: kick ? '🎯' : '📍', title: kick ? 'KICK-IN!' : 'STUCK IT', sub: `${name} to ${lead.ft} ft on #${n}`, confetti: kick, color: kick ? '#e0c060' : '#d4a574' }) });
+  }
+  (Array.isArray(rawSnakes) ? rawSnakes : rawSnakes ? [rawSnakes] : []).forEach((p) => {
+    out.push({ id: `snake-${p}`, icon: '🐍', line: `${lbName(p)} 3-putted #${n}`, sfx: 'hiss', cel: () => ({ emoji: '🐍', title: 'SNAKE', sub: `${lbName(p)} 3-putted #${n}`, flash: '#c44b4b', color: '#e07070' }) });
+  });
+  return out.sort((a, b) => momentRank(b.icon) - momentRank(a.icon));
+}
+// The best one gets the screen; the others ride along as a line under it. One push for the lot.
+function showHoleMoments(round, h, moments) {
+  if (!moments.length) return;
+  const [top, ...rest] = moments;
+  const also = rest.map((m) => `${m.icon} ${m.line}`);
+  const cel = top.cel();
+  if (top.sfx) SFX.play(top.sfx);
+  celebrate({ ...cel, also, ms: Math.max(cel.ms || 2300, also.length ? 3200 : 0) });
+  pushNotify(`${round.id}-${h}-${moments.map((m) => m.id).join('.')}`, `${top.icon} ${top.line}`, [...also, shortCourse(round)].join(' · '), `${round.id}-${h}-hole`);
 }
 
 function Confetti() {
@@ -5005,6 +5030,7 @@ function CelebrationLayer() {
           : <div style={{ fontSize: '84px', lineHeight: 1 }}>{c.emoji}</div>}
         <div style={{ fontFamily: '"Fraunces", Georgia, serif', fontSize: (c.title || '').length > 10 ? 'min(44px, 10vw)' : '44px', fontWeight: 700, color: c.color, textShadow: '0 4px 20px rgba(0,0,0,0.6)', marginTop: '6px', maxWidth: '94vw', lineHeight: 1.1 }}>{c.title}</div>
         <div style={{ fontSize: '15px', marginTop: '4px', textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>{c.sub}</div>
+        {c.also?.length > 0 && <div style={{ fontSize: '12px', marginTop: '10px', lineHeight: 1.6, opacity: 0.85, textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>{c.also.map((t) => <div key={t}>{t}</div>)}</div>}
       </div>
     </div>
   );
@@ -5019,17 +5045,24 @@ function LiveToasts({ scores, snakes, ctp, sideBets, ready }) {
   nicknamesOff = true;
   const ids = ready && TRIP.status !== 'past' ? buildFeed(scores, snakes, ctp, sideBets).map((e) => e.text) : [];
   nicknamesOff = false;
+  const live = ev.map((e, i) => ({ ...e, key: ids[i] })).filter((e) => !e.waiting);
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const sig = live.map((e) => e.key).join('|');
   useEffect(() => {
     if (!ready) return;
-    const texts = ids;
-    if (!seen.current) { seen.current = new Set(texts); return; }
-    const fresh = ev.filter((e, i) => !seen.current.has(ids[i]));
-    texts.forEach((t) => seen.current.add(t));
-    if (fresh.length && Date.now() - lastLocalCelebration > 3000) {
-      setToast({ ...fresh[0], id: Date.now() });
-      if (['🐦', '🦅', '🚨'].includes(fresh[0].icon)) SFX.play('birdie');
-    }
-  });
+    if (!seen.current) { seen.current = new Set(live.map((e) => e.key)); return; }
+    // Wait for the scores to stop moving, then show the best new thing once
+    const t = setTimeout(() => {
+      const fresh = liveRef.current.filter((e) => !seen.current.has(e.key));
+      fresh.forEach((e) => seen.current.add(e.key));
+      if (!fresh.length || Date.now() - lastLocalCelebration <= 3000) return;
+      const top = fresh.reduce((x, y) => (momentRank(y.icon) > momentRank(x.icon) ? y : x));
+      setToast({ ...top, id: Date.now() });
+      if (['🐦', '🦅', '🚨'].includes(top.icon)) SFX.play('birdie');
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [sig, ready]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), ['🕺', '🙈'].includes(toast.icon) || duoByIcon(toast.icon) ? 7000 : 4200); return () => clearTimeout(t); }, [toast?.id]);
   if (!toast) return null;
   return (
