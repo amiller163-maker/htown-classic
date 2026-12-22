@@ -396,25 +396,21 @@ export default function HerbtownClassic() {
     try { await write(dbPath([key, ...parts].join('/')), value); } catch (e) { console.error(`patch ${key}:`, e); }
   };
 
+  // Clears everything that happens on the course. Quotes, Calcutta bids, expenses and
+  // notification sign-ups stay, since those go in before the trip.
+  const RESET_KEYS = ['scores', 'snakes', 'ctp', 'ctpFeet', 'sideBets', 'locks', 'predictions', 'pledge', 'ou', 'swings', 'ghin', 'gators', 'photos', 'awards', 'brag'];
   const resetAll = async () => {
+    if (trip.status === 'past') { alert(`${trip.name} is locked history and can't be reset.`); return; }
     const pw = prompt(`Enter password to reset ALL scores for ${trip.name}:`);
     if (pw == null) return;
     if (pw !== '1869') {
       alert('Wrong password. Reset cancelled.');
       return;
     }
-    if (!confirm(`Password accepted. Reset ALL ${trip.name} scores, snakes, side bets, predictions, and locks? This cannot be undone.`)) return;
-    await saveScores({});
-    await saveSnakes({});
-    await saveCtp({});
-    await saveSideBets({});
-    await saveLocks({});
-    await savePredictions({});
-    await write(dbPath('ou'), null);
-    await write(dbPath('swings'), null);
-    await write(dbPath('ghin'), null);
-    await write(dbPath('gators'), null);
-    await write(dbPath('photos'), null);
+    if (!confirm(`Password accepted. Start ${trip.name} fresh?\n\nCLEARS: scores, locks, snakes, closest to the pin, bets, predictions, pledge grades and votes, shot clock, 4 irons, gators, photos and awards.\n\nKEEPS: quotes, Calcutta, expenses and notifications.\n\nThis cannot be undone.`)) return;
+    const results = await Promise.allSettled(RESET_KEYS.map((k) => write(dbPath(k), null)));
+    const failed = RESET_KEYS.filter((_, n) => results[n].status === 'rejected');
+    alert(failed.length ? `Could not clear: ${failed.join(', ')}. Check your signal and try again.` : `${trip.name} is fresh and ready.`);
   };
 
   EXTRAS = { ou, swings, ghin, pledge, locks, gators, photos, calcutta, quotes, expenses, awards, sideBets, brag, ctpFeet, patch };
